@@ -1,6 +1,7 @@
 from functools import wraps
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from flask import Blueprint, current_app, g, jsonify, request, send_file
 from firebase_admin import firestore
@@ -131,6 +132,14 @@ def upload_file():
     f = request.files.get("file")
     if not f or not f.filename:
         return jsonify(error="envie o arquivo no campo 'file'"), 400
+
+    if Path(f.filename).suffix.lower() != ".pdf":
+        return jsonify(error="Envie um arquivo no formato PDF."), 400
+
+    content = f.read()
+    if not content.startswith(b"%PDF-"):
+        return jsonify(error="O arquivo enviado não é um PDF válido."), 400
+
     exam_context = None
     try:
         exam_context = _firebase_exam_context()
@@ -139,7 +148,6 @@ def upload_file():
 
     key = None
     try:
-        content = f.read()
         key = storage.make_key(f.filename, folder="users/" + g.uid)
         storage.upload(key, content)
 

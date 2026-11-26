@@ -9,12 +9,14 @@
     />
     <title>Área do farmacêutico | FarmaSUS</title>
     <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/painel-lateral.css" />
     <link rel="stylesheet" href="css/farmaceutico.css" />
+    <link rel="stylesheet" href="css/perfil.css" />
     <script src="assets/js/tema.js"></script>
     <script src="assets/js/painel-farmaceutico.js" defer></script>
   </head>
 
-  <body class="pagina-farmaceutico">
+  <body class="pagina-painel pagina-farmaceutico">
     <div class="estrutura-farmaceutico">
       <aside class="menu-lateral-farmaceutico" aria-label="Navegação da área do farmacêutico">
         <div class="identidade-lateral">
@@ -64,23 +66,21 @@
         </nav>
 
         <div class="acoes-laterais">
-          <button
-            class="perfil-farmaceutico"
-            id="abrir-perfil-farmaceutico"
-            type="button"
-            aria-haspopup="dialog"
-            aria-controls="modal-perfil-farmaceutico"
-            aria-label="Abrir perfil de Marina Costa"
+          <a
+            class="perfil-farmaceutico perfil-navegacao"
+            href="#perfil"
+            data-view="perfil"
+            aria-label="Meu perfil"
           >
-            <span class="avatar-farmaceutico" aria-hidden="true">MC</span>
+            <span class="avatar-farmaceutico" aria-hidden="true">FA</span>
             <span class="dados-farmaceutico">
-              <strong>Marina Costa</strong>
-              <small>CRF-PA 7842</small>
+              <strong>Farmacêutico</strong>
+              <small>Meu perfil</small>
             </span>
             <svg class="icone-abrir-perfil" aria-hidden="true" viewBox="0 0 24 24">
               <path d="m9 6 6 6-6 6"></path>
             </svg>
-          </button>
+          </a>
           <button class="botao-restaurar" id="restaurar-demonstracao" type="button" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
@@ -88,12 +88,6 @@
             </svg>
             <span>Restaurar dados</span>
           </button>
-          <a class="botao-sair botao-sair-lateral" href="index.html">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-            </svg>
-            <span>Sair</span>
-          </a>
         </div>
       </aside>
 
@@ -112,7 +106,7 @@
             <div class="meta-painel">
               <span class="unidade-painel">
                 <small>Unidade</small>
-                <strong>Farmácia Municipal Centro</strong>
+                <strong>Unidade farmacêutica</strong>
               </span>
               <p class="data-painel" id="data-atual" aria-live="polite"></p>
             </div>
@@ -439,58 +433,53 @@
             </div>
           </section>
         </section>
+
+        <section class="painel-farmaceutico tela-perfil" id="perfil" data-painel="perfil" aria-labelledby="titulo-tela-perfil" hidden>
+          <header class="cabecalho-painel cabecalho-perfil-painel" data-tema-perfil>
+            <h1 id="titulo-tela-perfil" tabindex="-1">Meu perfil</h1>
+          </header>
+
+          <section class="painel-perfil" aria-labelledby="titulo-perfil">
+            <div class="topo-painel-perfil">
+              <span class="avatar-perfil-grande" aria-hidden="true">FA</span>
+              <div class="cabecalho-acoes-perfil">
+                <div>
+                  <h2 id="titulo-perfil">Farmacêutico</h2>
+                  <p class="email-perfil-topo" id="perfil-email-topo"></p>
+                </div>
+              </div>
+            </div>
+
+            <dl class="grade-perfil dados-perfil">
+              <div>
+                <dt>Nome completo</dt>
+                <dd id="perfil-nome">—</dd>
+              </div>
+              <div>
+                <dt>E-mail</dt>
+                <dd id="perfil-email">—</dd>
+              </div>
+              <div>
+                <dt>Perfil de acesso</dt>
+                <dd>Farmacêutico</dd>
+              </div>
+              <div>
+                <dt>Registro profissional</dt>
+                <dd id="perfil-crf">—</dd>
+              </div>
+              <div>
+                <dt>Unidade</dt>
+                <dd id="perfil-unidade">—</dd>
+              </div>
+            </dl>
+
+            <footer class="rodape-perfil">
+              <button class="botao-sair-perfil" type="button" data-sair-perfil>Sair</button>
+            </footer>
+          </section>
+        </section>
       </main>
     </div>
-
-    <dialog
-      class="modal-farmaceutico modal-perfil"
-      id="modal-perfil-farmaceutico"
-      aria-labelledby="titulo-modal-perfil"
-    >
-      <div class="cabecalho-modal">
-        <div>
-          <p class="etiqueta-secao">Conta profissional</p>
-          <h2 id="titulo-modal-perfil">Perfil da farmacêutica</h2>
-        </div>
-        <button
-          class="botao-fechar-modal"
-          id="fechar-modal-perfil"
-          type="button"
-          aria-label="Fechar perfil"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d="m6 6 12 12M18 6 6 18"></path>
-          </svg>
-        </button>
-      </div>
-      <div class="conteudo-perfil">
-        <div class="resumo-perfil">
-          <span class="avatar-perfil-ampliado" aria-hidden="true">MC</span>
-          <div>
-            <h3>Marina Costa</h3>
-            <p>Farmacêutica responsável</p>
-          </div>
-        </div>
-        <dl class="dados-conta">
-          <div>
-            <dt>Registro profissional</dt>
-            <dd>CRF-PA 7842</dd>
-          </div>
-          <div>
-            <dt>E-mail institucional</dt>
-            <dd>marina.costa@farmasus.gov.br</dd>
-          </div>
-          <div>
-            <dt>Unidade</dt>
-            <dd>Farmácia Municipal Centro</dd>
-          </div>
-          <div>
-            <dt>Perfil de acesso</dt>
-            <dd>Farmacêutica</dd>
-          </div>
-        </dl>
-      </div>
-    </dialog>
 
     <dialog class="modal-farmaceutico modal-laudo" id="modal-laudo" aria-labelledby="titulo-modal-laudo">
       <div class="cabecalho-modal">

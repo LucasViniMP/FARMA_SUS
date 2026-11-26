@@ -80,12 +80,7 @@
   const summary = document.getElementById("resumo-notificacoes");
   const loadMoreButton = document.getElementById("botao-ver-mais");
   const loadMoreText = loadMoreButton.querySelector("span");
-  const addDialog = document.getElementById("modal-aviso");
   const detailsDialog = document.getElementById("modal-detalhes");
-  const form = document.getElementById("formulario-aviso");
-  const messageField = document.getElementById("mensagem-aviso");
-  const messageCount = document.getElementById("contagem-mensagem");
-  const dialogError = document.getElementById("erro-modal");
   const toast = document.getElementById("aviso-flutuante");
   const detailsCategory = document.getElementById("categoria-detalhes");
   const detailsIcon = document.getElementById("icone-detalhes");
@@ -288,47 +283,6 @@
     toastTimer = window.setTimeout(() => toast.classList.remove("visivel"), 3000);
   }
 
-  function openAddDialog() {
-    dialogError.textContent = "";
-    addDialog.showModal();
-    document.getElementById("titulo-aviso").focus();
-  }
-
-  function closeAddDialog() {
-    addDialog.close();
-    form.reset();
-    messageCount.textContent = "0";
-    dialogError.textContent = "";
-  }
-
-  function addNotification(event) {
-    event.preventDefault();
-    const formData = new FormData(form);
-    const title = String(formData.get("titulo") || "").trim();
-    const message = String(formData.get("mensagem") || "").trim();
-
-    if (!title || !message) {
-      dialogError.textContent = "Preencha o título e a mensagem antes de publicar.";
-      return;
-    }
-
-    notifications.unshift({
-      id: `notice-${Date.now()}`,
-      type: String(formData.get("tipo") || "general"),
-      title,
-      message,
-      createdAt: new Date().toISOString(),
-      read: false
-    });
-    saveNotifications();
-    currentFilter = "todos";
-    expanded = false;
-    updateFilterButtons();
-    renderNotifications();
-    closeAddDialog();
-    showToast("Aviso adicionado com sucesso.");
-  }
-
   function toggleMore() {
     expanded = !expanded;
     renderNotifications();
@@ -350,26 +304,13 @@
   });
 
   loadMoreButton.addEventListener("click", toggleMore);
-  document.getElementById("abrir-modal-aviso").addEventListener("click", openAddDialog);
-  document.getElementById("fechar-modal-aviso").addEventListener("click", closeAddDialog);
-  document.getElementById("cancelar-aviso").addEventListener("click", closeAddDialog);
-  form.addEventListener("submit", addNotification);
-
-  messageField.addEventListener("input", () => {
-    messageCount.textContent = String(messageField.value.length);
-    dialogError.textContent = "";
-  });
 
   document.getElementById("fechar-modal-detalhes").addEventListener("click", closeDetails);
   document.getElementById("fechar-detalhes").addEventListener("click", closeDetails);
   detailsReadButton.addEventListener("click", markSelectedAsRead);
 
-  [addDialog, detailsDialog].forEach((dialog) => {
-    dialog.addEventListener("click", (event) => {
-      if (event.target !== dialog) return;
-      if (dialog === addDialog) closeAddDialog();
-      else closeDetails();
-    });
+  detailsDialog.addEventListener("click", (event) => {
+    if (event.target === detailsDialog) closeDetails();
   });
 
   window.addEventListener("resize", () => {

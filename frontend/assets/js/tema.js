@@ -62,30 +62,12 @@
   function montarBotaoTema() {
     if (document.querySelector("[data-alternar-tema]")) return;
 
-    const acoesLaterais = document.querySelector(".acoes-laterais");
-    if (acoesLaterais) {
-      const btn = criarBotao("botao-tema-lateral");
-      const botaoSair = acoesLaterais.querySelector(".botao-sair-lateral");
-      if (botaoSair) {
-        acoesLaterais.insertBefore(btn, botaoSair);
-      } else {
-        acoesLaterais.appendChild(btn);
-      }
-      atualizarBotoes(obterTemaSalvo());
-      return;
-    }
+    const cabecalho = document.querySelector("[data-tema-perfil]") ||
+      document.querySelector(".cabecalho");
+    if (!cabecalho) return;
 
-    const cabecalho = document.querySelector(".cabecalho");
-    if (cabecalho) {
-      const btn = criarBotao("botao-tema-cabecalho");
-      const usuarioCabecalho = cabecalho.querySelector(".usuario-cabecalho");
-      if (usuarioCabecalho) {
-        cabecalho.insertBefore(btn, usuarioCabecalho);
-      } else {
-        cabecalho.appendChild(btn);
-      }
-      atualizarBotoes(obterTemaSalvo());
-    }
+    cabecalho.appendChild(criarBotao("botao-tema-cabecalho"));
+    atualizarBotoes(obterTemaSalvo());
   }
 
   // Aplica imediatamente antes da primeira renderização para evitar flash claro.

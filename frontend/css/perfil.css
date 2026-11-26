@@ -1,37 +1,33 @@
-/* Cabeçalho da tela de perfil */
-.cabecalho-perfil {
+/* Tela de perfil compartilhada pelos três painéis. */
+.cabecalho-perfil-painel {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-direction: row;
+  gap: 12px;
+  margin-bottom: 22px;
 }
 
-.titulo-cabecalho-pagina {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--titulo);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+.cabecalho-perfil-painel .botao-tema-cabecalho {
+  flex: 0 0 auto;
 }
 
-/* Sidebar: sobrescreve .perfil-menu para indicar página ativa */
-.perfil-menu.ativo {
-  background: #eaf5f6;
-  box-shadow: inset 0 0 0 1px #d3e9eb;
+.pagina-painel .tela-perfil.ativo {
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
-.perfil-menu.ativo .avatar-perfil {
-  background: var(--cor-principal-hover);
-}
-
-/* Área de conteúdo principal */
-.conteudo-perfil {
-  background-color: #eaf6f8;
-  min-height: calc(100vh - 72px);
+.tela-perfil::-webkit-scrollbar {
+  display: none;
 }
 
 .painel-perfil {
+  flex: 0 0 auto;
   max-width: 820px;
   padding: 28px 32px 40px;
+  border: 1px solid var(--farma-borda);
+  border-radius: 14px;
+  background: var(--farma-superficie);
 }
 
 /* Topo: avatar + nome + botão lado a lado */
@@ -67,9 +63,11 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.cabecalho-acoes-perfil h1 {
+.cabecalho-acoes-perfil h2 {
   margin: 0 0 3px;
   color: var(--titulo);
   font-size: 22px;
@@ -105,6 +103,26 @@
 
 .grade-perfil .largura-total {
   grid-column: 1 / -1;
+}
+
+.dados-perfil {
+  margin: 0;
+}
+
+.dados-perfil dt {
+  margin-bottom: 8px;
+  color: var(--farma-texto);
+  font-weight: 700;
+}
+
+.dados-perfil dd {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--farma-borda);
+  border-radius: 8px;
+  color: var(--farma-titulo);
+  background: var(--farma-fundo);
+  overflow-wrap: anywhere;
 }
 
 .grade-perfil .campo {
@@ -151,6 +169,36 @@
 
 .acoes-perfil[hidden] {
   display: none !important;
+}
+
+.rodape-perfil {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--farma-borda);
+}
+
+.botao-sair-perfil {
+  min-height: 42px;
+  padding: 8px 22px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #fff;
+  background: #b42318;
+  cursor: pointer;
+}
+
+.painel-perfil .botao-sair-perfil {
+  font-weight: 700;
+}
+
+.botao-sair-perfil:hover {
+  background: #912018;
+}
+
+.botao-sair-perfil:focus-visible {
+  outline: 2px solid var(--farma-erro);
 }
 
 @media (max-width: 768px) {

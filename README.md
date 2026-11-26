@@ -86,7 +86,9 @@ Quando o servidor iniciar, você verá uma mensagem similar a:
 
 Abra o seu navegador e acesse as rotas:
 
-- **Login (Página Inicial padrão):** [http://localhost:5000/](http://localhost:5000/) ou [http://localhost:5000/index.html](http://localhost:5000/index.html)
+- **Login do cliente (padrão):** [http://localhost:5000/](http://localhost:5000/)
+- **Login do farmacêutico:** [http://localhost:5000/login-farmaceutico.html](http://localhost:5000/login-farmaceutico.html)
+- **Login do administrador:** [http://localhost:5000/login-admin.html](http://localhost:5000/login-admin.html)
 - **Cadastro:** [http://localhost:5000/cadastro.html](http://localhost:5000/cadastro.html)
 - **Início (Visão Geral):** [http://localhost:5000/inicio.html](http://localhost:5000/inicio.html)
 - **Laudos e Exames:** [http://localhost:5000/exames.html](http://localhost:5000/exames.html)
@@ -114,7 +116,9 @@ Não exponha a porta 5000 para a internet. Para acesso externo, publique o backe
 ## 🔄 Fluxo de Uso da Aplicação
 
 1. **Cadastro (`cadastro.html`)**: Preencha nome completo, CPF, data de nascimento, e-mail e senha. Os dados são salvos no Firebase Authentication e na coleção `users` do Firestore.
-2. **Login (`index.html`)**: Informe e-mail e senha cadastrados para autenticar.
+2. **Login**: Abra a tela do seu perfil e informe o e-mail e a senha cadastrados.
+   Cada uma das três telas tem um botão que preenche as credenciais de teste
+   do próprio perfil e entra automaticamente no painel de demonstração local.
 3. **Início (`inicio.html`)**: Visualize os resumos e atalhos rápidos com o nome e iniciais do usuário logado na barra lateral.
 4. **Exames (`exames.html`)**: Acompanhe e envie laudos médicos para validação.
 5. **Medicamentos (`medicamentos.html`)**: Consulte a lista e o status de liberação dos medicamentos solicitados.

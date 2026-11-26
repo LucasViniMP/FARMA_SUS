@@ -28,13 +28,7 @@
   const list = document.getElementById("lista-medicamentos");
   const emptyState = document.getElementById("estado-vazio");
   const totalLabel = document.getElementById("total-medicamentos");
-  const dialog = document.getElementById("modal-medicamento");
-  const form = document.getElementById("formulario-medicamento");
-  const dialogError = document.getElementById("erro-modal");
-  const toast = document.getElementById("aviso-flutuante");
-
-  let toastTimer;
-  let medicamentos = loadMedicamentos();
+  const medicamentos = loadMedicamentos();
 
   function loadMedicamentos() {
     try {
@@ -48,14 +42,6 @@
       return [...defaultMedicamentos];
     }
     return [...defaultMedicamentos];
-  }
-
-  function saveMedicamentos() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(medicamentos));
-    } catch (error) {
-      // A tela continua funcionando durante a sessão mesmo sem armazenamento local.
-    }
   }
 
   function createInfo(label, value) {
@@ -105,69 +91,6 @@
     const total = medicamentos.length;
     totalLabel.textContent = `${total} ${total === 1 ? "medicamento" : "medicamentos"}`;
   }
-
-  function showToast(message) {
-    window.clearTimeout(toastTimer);
-    toast.textContent = message;
-    toast.classList.add("visivel");
-    toastTimer = window.setTimeout(() => toast.classList.remove("visivel"), 3000);
-  }
-
-  function openDialog() {
-    dialogError.textContent = "";
-    dialog.showModal();
-    document.getElementById("nome-medicamento").focus();
-  }
-
-  function closeDialog() {
-    dialog.close();
-    form.reset();
-    dialogError.textContent = "";
-  }
-
-  function addMedicamento(event) {
-    event.preventDefault();
-    const formData = new FormData(form);
-    const nome = String(formData.get("nome") || "").trim();
-    const uso = String(formData.get("uso") || "").trim();
-    const dose = String(formData.get("dose") || "").trim();
-
-    if (!nome || !uso || !dose) {
-      dialogError.textContent = "Preencha nome, uso indicado e dose.";
-      return;
-    }
-
-    // Todo medicamento novo começa pendente; a farmácia muda a situação depois.
-    medicamentos.push({
-      id: `medicamento-${Date.now()}`,
-      nome,
-      uso,
-      dose,
-      status: "pendente",
-    });
-    saveMedicamentos();
-    render();
-    closeDialog();
-    showToast("Medicamento adicionado com sucesso.");
-  }
-
-  document
-    .getElementById("abrir-modal-medicamento")
-    .addEventListener("click", openDialog);
-  document
-    .getElementById("fechar-modal-medicamento")
-    .addEventListener("click", closeDialog);
-  document
-    .getElementById("cancelar-medicamento")
-    .addEventListener("click", closeDialog);
-  form.addEventListener("submit", addMedicamento);
-  form.addEventListener("input", () => {
-    dialogError.textContent = "";
-  });
-
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) closeDialog();
-  });
 
   render();
 })();

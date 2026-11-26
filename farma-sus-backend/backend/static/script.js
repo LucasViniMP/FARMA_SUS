@@ -318,13 +318,7 @@
         }));
       }
 
-      mostrarMensagem(
-        form,
-        "sucesso",
-        resultado.role === "pharmacist"
-          ? "Login validado com sucesso! Abrindo área do farmacêutico..."
-          : "Login validado com sucesso! Abrindo área de início...",
-      );
+      mostrarMensagem(form, "sucesso", "Você entrou com sucesso.");
       window.setTimeout(() => {
         window.location.href = resultado.role === "pharmacist" ? "farmaceutico.html" : "inicio.html";
       }, 900);

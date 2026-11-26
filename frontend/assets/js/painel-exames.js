@@ -6,10 +6,7 @@
   const addFileBtn = document.getElementById("btn-add-file");
   const statusMsg = document.getElementById("upload-status-msg");
   const tableBody = document.getElementById("tabela-exames-corpo");
-  const userAvatar = document.getElementById("user-avatar");
-  const userName = document.getElementById("user-name");
 
-  const ALLOWED_EXTS = ["pdf", "png", "jpg", "jpeg", "webp", "txt"];
   const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
   function obterHeaders() {
@@ -19,26 +16,6 @@
       headers["Authorization"] = `Bearer ${token}`;
     }
     return headers;
-  }
-
-  function carregarPerfilUsuario() {
-    try {
-      const dataStr = sessionStorage.getItem("farmaSUSUsuario");
-      if (dataStr) {
-        const user = JSON.parse(dataStr);
-        if (user.name && userName) userName.textContent = user.name;
-        if (user.name && userAvatar) {
-          const parts = user.name.trim().split(" ");
-          const initials = parts.length > 1
-            ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-            : parts[0].slice(0, 2).toUpperCase();
-          userAvatar.textContent = initials;
-        } else if (user.email && userName) {
-          userName.textContent = user.email.split("@")[0];
-          if (userAvatar) userAvatar.textContent = user.email.slice(0, 2).toUpperCase();
-        }
-      }
-    } catch (_) {}
   }
 
   function formatarTamanho(bytes) {
@@ -81,7 +58,7 @@
           <tr>
             <td colspan="5" class="estado-vazio">
               <strong>Nenhum laudo ou exame enviado ainda</strong>
-              Arraste um arquivo PDF, JPG ou PNG para começar.
+              Envie um arquivo PDF para começar.
             </td>
           </tr>
         `;
@@ -136,9 +113,8 @@
   }
 
   async function enviarArquivo(file) {
-    const ext = file.name.split(".").pop().toLowerCase();
-    if (!ALLOWED_EXTS.includes(ext) || file.size > MAX_BYTES) {
-      statusMsg.textContent = "Use PDF, JPG, PNG ou TXT de até 10 MB.";
+    if (!/\.pdf$/i.test(file.name) || file.size > MAX_BYTES) {
+      statusMsg.textContent = "Selecione um arquivo PDF de até 10 MB.";
       statusMsg.style.color = "var(--erro)";
       return;
     }
@@ -229,7 +205,6 @@
     }
   }
 
-  carregarPerfilUsuario();
   configurarEventos();
   carregarExames();
 })();

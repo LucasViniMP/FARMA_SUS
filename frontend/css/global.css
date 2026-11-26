@@ -416,14 +416,6 @@ input {
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.cabecalho:has(.usuario-cabecalho) .botao-tema-cabecalho {
-  margin-right: 12px;
-}
-
-.cabecalho-perfil .botao-tema-cabecalho {
-  margin-left: 0;
-}
-
 .botao-tema-cabecalho:hover {
   border-color: var(--cor-principal);
   color: var(--cor-principal);
@@ -434,8 +426,7 @@ input {
   outline-offset: 2px;
 }
 
-.botao-tema-cabecalho svg,
-.botao-tema-lateral svg {
+.botao-tema-cabecalho svg {
   width: 17px;
   height: 17px;
   flex: 0 0 17px;
@@ -444,29 +435,6 @@ input {
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.botao-tema-lateral {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  margin-bottom: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--farma-borda, var(--borda));
-  border-radius: 10px;
-  color: var(--farma-texto, var(--texto));
-  background: var(--farma-fundo, var(--fundo-pagina));
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
-}
-
-.botao-tema-lateral:hover {
-  border-color: var(--farma-cor, var(--cor-principal));
-  color: var(--farma-cor-forte, var(--cor-principal));
-  background: var(--farma-cor-suave, #eaf5f6);
 }
 
 @media (max-width: 640px) {
@@ -806,10 +774,6 @@ html[data-tema="dark"] .tabela-exames td {
   color: #e2e8f0;
 }
 
-html[data-tema="dark"] .tabela-exames tbody tr:hover {
-  background: #1b2630;
-}
-
 html[data-tema="dark"] .status.status-review {
   background: rgb(245 158 11 / 18%);
   color: #fcd34d;
@@ -903,8 +867,8 @@ html[data-tema="dark"] .botao-secundario:hover {
   color: #ffffff;
 }
 
-/* --- Telas do Farmacêutico e Administrador --- */
-html[data-tema="dark"] .pagina-farmaceutico {
+/* --- Painéis FarmaSUS --- */
+html[data-tema="dark"] .pagina-painel {
   --farma-cor: #168a97;
   --farma-cor-forte: #38d9e8;
   --farma-cor-suave: #162c35;
@@ -922,7 +886,7 @@ html[data-tema="dark"] .pagina-farmaceutico {
   color: #e2e8f0;
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .menu-lateral-farmaceutico {
+html[data-tema="dark"] .pagina-painel .menu-lateral-farmaceutico {
   background: #121920;
   border-color: #253240;
 }
@@ -941,21 +905,20 @@ html[data-tema="dark"] .pagina-farmaceutico dialog::backdrop {
   background: rgb(5 8 12 / 72%);
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .perfil-farmaceutico:hover {
+html[data-tema="dark"] .pagina-painel .perfil-farmaceutico:hover {
   background: #1a242e;
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .item-menu-farmaceutico {
+html[data-tema="dark"] .pagina-painel .item-menu-farmaceutico {
   color: #cbd5e1;
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .item-menu-farmaceutico:hover,
-html[data-tema="dark"] .pagina-farmaceutico .botao-sair-lateral:hover {
+html[data-tema="dark"] .pagina-painel .item-menu-farmaceutico:hover {
   background: #1a242e;
   color: #ffffff;
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .item-menu-farmaceutico.ativo {
+html[data-tema="dark"] .pagina-painel .item-menu-farmaceutico.ativo {
   background: #152b34;
   color: #38d9e8;
   box-shadow: inset 0 0 0 1px #255060;
@@ -1088,25 +1051,23 @@ html[data-tema="dark"] .pagina-farmaceutico .toast-farmaceutico.alerta {
 
 /* Superfícies auxiliares do painel profissional.
    Mantém farmacêutico e administrador no mesmo sistema visual do portal. */
-html[data-tema="dark"] .pagina-farmaceutico,
-html[data-tema="dark"] .pagina-farmaceutico .estrutura-farmaceutico,
-html[data-tema="dark"] .pagina-farmaceutico .conteudo-farmaceutico {
+html[data-tema="dark"] .pagina-painel .estrutura-farmaceutico,
+html[data-tema="dark"] .pagina-painel .conteudo-farmaceutico {
   background: #0b1116;
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .identidade-lateral,
-html[data-tema="dark"] .pagina-farmaceutico .acoes-laterais,
-html[data-tema="dark"] .pagina-farmaceutico .perfil-farmaceutico,
-html[data-tema="dark"] .pagina-farmaceutico .botao-sair-lateral,
+html[data-tema="dark"] .pagina-painel .identidade-lateral,
+html[data-tema="dark"] .pagina-painel .acoes-laterais,
+html[data-tema="dark"] .pagina-painel .perfil-farmaceutico,
 html[data-tema="dark"] .pagina-farmaceutico .botao-restaurar {
   border-color: #253240;
   color: #e2e8f0;
   background: #121920;
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .area-lateral,
-html[data-tema="dark"] .pagina-farmaceutico .dados-farmaceutico small,
-html[data-tema="dark"] .pagina-farmaceutico .icone-abrir-perfil,
+html[data-tema="dark"] .pagina-painel .area-lateral,
+html[data-tema="dark"] .pagina-painel .dados-farmaceutico small,
+html[data-tema="dark"] .pagina-painel .icone-abrir-perfil,
 html[data-tema="dark"] .pagina-farmaceutico .descricao-painel,
 html[data-tema="dark"] .pagina-farmaceutico .data-painel,
 html[data-tema="dark"] .pagina-farmaceutico .unidade-painel small,
@@ -1115,7 +1076,7 @@ html[data-tema="dark"] .pagina-farmaceutico .ajuda-campo {
   color: #94a3b8;
 }
 
-html[data-tema="dark"] .pagina-farmaceutico .avatar-farmaceutico,
+html[data-tema="dark"] .pagina-painel .avatar-farmaceutico,
 html[data-tema="dark"] .pagina-farmaceutico .icone-indicador {
   color: #e8feff;
   background: #168a97;
@@ -1142,8 +1103,6 @@ html[data-tema="dark"] .pagina-farmaceutico .estado-vazio,
 html[data-tema="dark"] .pagina-farmaceutico .tabela-container,
 html[data-tema="dark"] .pagina-farmaceutico .grade-detalhes,
 html[data-tema="dark"] .pagina-farmaceutico .grade-detalhes > div,
-html[data-tema="dark"] .pagina-farmaceutico .dados-conta,
-html[data-tema="dark"] .pagina-farmaceutico .dados-conta > div,
 html[data-tema="dark"] .pagina-farmaceutico .cabecalho-modal,
 html[data-tema="dark"] .pagina-farmaceutico .topo-cartao-conteudo {
   border-color: #283542;

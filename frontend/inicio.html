@@ -7,65 +7,19 @@
   <meta name="description" content="Resumo do dia do paciente FarmaSUS" />
   <title>Início | FarmaSUS</title>
   <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/painel-lateral.css" />
   <link rel="stylesheet" href="css/inicio.css" />
+  <script src="assets/js/tema.js"></script>
   <script src="assets/js/usuario-sidebar.js" defer></script>
   <script src="assets/js/painel-inicio.js" defer></script>
 </head>
 
-<body class="pagina-inicio">
-  <header class="cabecalho">
-    <a class="marca" href="inicio.html" aria-label="FarmaSUS - início">
-      <span class="cruz-marca" aria-hidden="true"></span>
-      <span>FarmaSUS</span>
-    </a>
-  </header>
+<body class="pagina-painel pagina-cliente">
+  <div class="estrutura-farmaceutico">
+    <aside class="menu-lateral-farmaceutico" data-menu-cliente="inicio" aria-label="Navegação da área do cliente"></aside>
 
-  <div class="estrutura-inicio">
-    <aside class="menu-lateral" aria-label="Navegação principal">
-      <a class="perfil-menu" href="perfil.html" aria-label="Ver meu perfil">
-        <span class="avatar-perfil" aria-hidden="true">--</span>
-        <span class="nome-perfil">...</span>
-      </a>
-
-      <nav class="navegacao-lateral">
-        <a class="item-menu ativo" href="inicio.html" aria-current="page">
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path class="icone-solido" d="M12 2.8 2.5 11h2.7v9.2h5v-5.6h3.6v5.6h5V11h2.7L12 2.8Z"></path>
-          </svg>
-          <span>Início</span>
-        </a>
-
-        <a class="item-menu" href="exames.html">
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path class="icone-solido"
-              d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 2.2V8h3.8L13 4.2Z"></path>
-            <path class="detalhe-icone" d="M8 12h7M8 16h7"></path>
-          </svg>
-          <span>Exames</span>
-        </a>
-
-        <a class="item-menu" href="medicamentos.html">
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <rect class="icone-solido" x="2.8" y="8.2" width="18.4" height="7.6" rx="3.8" transform="rotate(-45 12 12)">
-            </rect>
-            <path class="detalhe-icone" d="m9.3 9.3 5.4 5.4"></path>
-          </svg>
-          <span>Medicamentos</span>
-        </a>
-
-        <a class="item-menu" href="informacoes.html">
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path class="icone-solido"
-              d="M12 22a2.4 2.4 0 0 0 2.35-2h-4.7A2.4 2.4 0 0 0 12 22Zm6-14A6 6 0 0 0 6 8c0 4.8-2 6.4-3 8v2h18v-2c-1-1.6-3-3.2-3-8Z">
-            </path>
-          </svg>
-          <span>Informações</span>
-        </a>
-      </nav>
-    </aside>
-
-    <main class="conteudo-inicio">
-      <section class="introducao-pagina" aria-labelledby="titulo-inicio">
+    <main class="conteudo-farmaceutico conteudo-cliente">
+      <section class="cabecalho-painel" aria-labelledby="titulo-inicio">
         <span class="icone-introducao" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <path d="M3 11.5 12 4l9 7.5"></path>
@@ -74,7 +28,7 @@
         </span>
         <div>
           <h1 id="titulo-inicio">Início</h1>
-          <p class="texto-introducao">
+          <p class="descricao-painel">
             Olá, usuário. Aqui está seu resumo de hoje.
           </p>
         </div>

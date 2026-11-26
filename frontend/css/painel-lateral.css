@@ -1,0 +1,525 @@
+/* Estrutura compartilhada pelos painéis do FarmaSUS. */
+.pagina-painel {
+  --farma-cor: #1d7f8a;
+  --farma-cor-forte: #176a73;
+  --farma-cor-suave: #eaf4f4;
+  --farma-fundo: #f6f8f8;
+  --farma-superficie: #ffffff;
+  --farma-titulo: #20383d;
+  --farma-texto: #43545b;
+  --farma-texto-suave: #748187;
+  --farma-borda: #e3e9e9;
+  --farma-borda-forte: #d5dede;
+  --farma-sucesso: #18794e;
+  --farma-alerta: #9a6700;
+  --farma-erro: #b42318;
+  width: 100%;
+  height: 100vh;
+  min-height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  color: var(--farma-texto);
+  background: var(--farma-fundo);
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  font-size: 15px;
+}
+
+.pagina-painel *,
+.pagina-painel *::before,
+.pagina-painel *::after {
+  box-sizing: border-box;
+}
+
+.pagina-painel button,
+.pagina-painel input,
+.pagina-painel select,
+.pagina-painel textarea {
+  font: inherit;
+}
+
+.pagina-painel button,
+.pagina-painel a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pagina-painel :focus-visible {
+  outline: 3px solid rgb(29 127 138 / 22%);
+  outline-offset: 2px;
+}
+
+.pagina-painel [hidden] {
+  display: none !important;
+}
+
+.visualmente-oculto {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Estrutura lateral */
+.estrutura-farmaceutico {
+  display: grid;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+
+.menu-lateral-farmaceutico {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-self: start;
+  height: 100vh;
+  padding: 28px 20px 20px;
+  overflow-y: auto;
+  flex-direction: column;
+  border-right: 1px solid var(--farma-borda);
+  background: var(--farma-superficie);
+  scrollbar-width: thin;
+  scrollbar-color: #c8d6d7 transparent;
+}
+
+.identidade-lateral {
+  padding: 0 6px 24px;
+  border-bottom: 1px solid var(--farma-borda);
+}
+
+.marca-lateral {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--farma-cor);
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.marca-lateral .cruz-marca {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+}
+
+.marca-lateral .cruz-marca::before,
+.marca-lateral .cruz-marca::after {
+  position: absolute;
+  border-radius: 2px;
+  background: currentColor;
+  content: "";
+}
+
+.marca-lateral .cruz-marca::before {
+  top: 0;
+  left: 9px;
+  width: 12px;
+  height: 30px;
+}
+
+.marca-lateral .cruz-marca::after {
+  top: 9px;
+  left: 0;
+  width: 30px;
+  height: 12px;
+}
+
+.area-lateral {
+  display: block;
+  margin: 8px 0 0 41px;
+  color: var(--farma-texto-suave);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.navegacao-farmaceutico {
+  display: flex;
+  margin-top: 18px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.item-menu-farmaceutico {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 11px;
+  gap: 11px;
+  border-radius: 9px;
+  color: #59686e;
+  font-size: 13px;
+  font-weight: 620;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.item-menu-farmaceutico:hover {
+  color: var(--farma-cor-forte);
+  background: #f3f7f7;
+}
+
+.item-menu-farmaceutico.ativo,
+.item-menu-farmaceutico[aria-current="page"] {
+  color: var(--farma-cor-forte);
+  background: var(--farma-cor-suave);
+}
+
+.item-menu-farmaceutico svg,
+.botao-restaurar svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.acoes-laterais {
+  display: grid;
+  margin-top: auto;
+  padding-top: 17px;
+  gap: 4px;
+  border-top: 1px solid var(--farma-borda);
+}
+
+.perfil-farmaceutico {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 6px 8px 12px;
+  gap: 10px;
+  border: 0;
+  border-radius: 9px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.perfil-farmaceutico:hover {
+  background: #f4f7f7;
+}
+
+.avatar-farmaceutico {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  background: var(--farma-cor);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dados-farmaceutico {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.dados-farmaceutico strong,
+.dados-farmaceutico small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icone-abrir-perfil {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  flex: 0 0 16px;
+  color: #99a4a8;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.dados-farmaceutico strong {
+  color: var(--farma-titulo);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.dados-farmaceutico small {
+  color: var(--farma-texto-suave);
+  font-size: 11px;
+}
+
+.botao-restaurar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 39px;
+  padding: 8px 10px;
+  gap: 9px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--farma-texto-suave);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.botao-restaurar:hover {
+  color: var(--farma-titulo);
+  background: #f4f7f7;
+}
+
+/* Conteúdo */
+.conteudo-farmaceutico {
+  width: min(100%, 1280px);
+  height: 100vh;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 32px clamp(28px, 4vw, 52px) 34px;
+  overflow: hidden;
+}
+
+.cabecalho-painel h1 {
+  margin: 0 0 7px;
+  color: var(--farma-titulo);
+  font-size: clamp(27px, 2.4vw, 33px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.descricao-painel {
+  max-width: 680px;
+  margin: 0;
+  color: var(--farma-texto-suave);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.pagina-cliente .conteudo-cliente {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.conteudo-cliente::-webkit-scrollbar {
+  display: none;
+}
+
+.perfil-navegacao {
+  text-decoration: none;
+}
+
+.pagina-painel .perfil-farmaceutico.perfil-navegacao[aria-current="page"] {
+  background: var(--farma-cor-suave);
+}
+
+.pagina-cliente .cabecalho-painel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.pagina-cliente .icone-introducao {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border-radius: 10px;
+  color: #ffffff;
+  background: var(--farma-cor);
+}
+
+.pagina-cliente .icone-introducao svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.conteudo-cliente :is(.cartao-resumo, .informativo-saude, .cartao-upload, .cartao-tabela, .cartao-medicamento, .cartao-aviso) {
+  border-radius: 14px;
+}
+
+@media (max-width: 900px) {
+  .estrutura-farmaceutico {
+    display: block;
+    height: 100vh;
+  }
+
+  .menu-lateral-farmaceutico {
+    z-index: 50;
+    display: grid;
+    width: 100%;
+    height: 108px;
+    padding: 12px 16px 9px;
+    overflow: hidden;
+    grid-template-areas:
+      "identidade acoes"
+      "navegacao navegacao";
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--farma-borda);
+    box-shadow: 0 2px 10px rgb(24 54 59 / 4%);
+  }
+
+  .identidade-lateral {
+    display: flex;
+    align-items: center;
+    padding: 0;
+    gap: 10px;
+    grid-area: identidade;
+    border-bottom: 0;
+  }
+
+  .marca-lateral {
+    font-size: 20px;
+  }
+
+  .marca-lateral .cruz-marca {
+    width: 26px;
+    height: 26px;
+    flex-basis: 26px;
+  }
+
+  .marca-lateral .cruz-marca::before {
+    left: 8px;
+    width: 10px;
+    height: 26px;
+  }
+
+  .marca-lateral .cruz-marca::after {
+    top: 8px;
+    width: 26px;
+    height: 10px;
+  }
+
+  .area-lateral {
+    margin: 1px 0 0;
+    padding-left: 10px;
+    border-left: 1px solid var(--farma-borda);
+    font-size: 11px;
+  }
+
+  .botao-restaurar {
+    display: none;
+  }
+
+  .navegacao-farmaceutico {
+    display: flex;
+    margin: 10px -4px 0;
+    overflow-x: auto;
+    flex-direction: row;
+    gap: 4px;
+    grid-area: navegacao;
+    scrollbar-width: none;
+  }
+
+  .navegacao-farmaceutico::-webkit-scrollbar {
+    display: none;
+  }
+
+  .item-menu-farmaceutico {
+    width: auto;
+    min-width: max-content;
+    min-height: 38px;
+    padding: 7px 10px;
+    flex: 0 0 auto;
+    font-size: 12px;
+  }
+
+  .item-menu-farmaceutico svg {
+    width: 17px;
+    height: 17px;
+    flex-basis: 17px;
+  }
+
+  .acoes-laterais {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+    grid-area: acoes;
+    border-top: 0;
+  }
+
+  .perfil-farmaceutico {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    margin: 0;
+    padding: 0;
+    place-items: center;
+    background: #f4f7f7;
+  }
+
+  .perfil-farmaceutico .avatar-farmaceutico {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+    font-size: 10px;
+  }
+
+  .perfil-farmaceutico .dados-farmaceutico,
+  .perfil-farmaceutico .icone-abrir-perfil {
+    display: none;
+  }
+
+  .conteudo-farmaceutico {
+    height: calc(100vh - 108px);
+    padding: 32px 24px 52px;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 640px) {
+  .menu-lateral-farmaceutico {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .area-lateral {
+    display: none;
+  }
+
+  .conteudo-farmaceutico {
+    padding: 25px 14px 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .marca-lateral {
+    font-size: 19px;
+  }
+
+  .item-menu-farmaceutico {
+    padding-right: 8px;
+    padding-left: 8px;
+    gap: 6px;
+  }
+}

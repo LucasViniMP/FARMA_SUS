@@ -6,33 +6,38 @@
 
   /* ============ 1. CONFIGURAÇÃO ============ */
   const API_BASE = "/api/admin";
+  const PAGINA_LOGIN = "login-admin.html";
   const token = () => localStorage.getItem("firebase_token") || "";
   const INTERVALO_ATUALIZACAO_MS = 5000;
+  const contasDemo = window.FarmaSUSContasDemo;
+  let modoDemonstracao = false;
 
-  // A tela é exclusiva para administradores autenticados.
-  // A autorização definitiva permanece no backend, via require_roles("admin").
+  // A conta de demonstração só manipula dados locais. Contas reais continuam
+  // dependendo do token e da autorização definitiva do backend.
   try {
     const sessao = JSON.parse(
       sessionStorage.getItem("farmaSUSUsuario") || "null",
     );
-    if (!sessao || sessao.role !== "admin" || !token()) {
-      location.replace("index.html?acesso=admin");
+    modoDemonstracao = Boolean(sessao?.demo);
+    if (!sessao || sessao.role !== "admin" || (!modoDemonstracao && !token())) {
+      location.replace(PAGINA_LOGIN);
       return;
     }
-    if (sessao && sessao.name) {
-      const partes = String(sessao.name).trim().split(/\s+/);
-      const iniciais = (
-        (partes[0]?.[0] || "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")
-      ).toUpperCase() || "AD";
-      const avatarEl = document.querySelector(".avatar-farmaceutico");
-      const nomeEl = document.querySelector(".dados-farmaceutico strong");
-      const emailEl = document.querySelector(".dados-farmaceutico small");
-      if (avatarEl) avatarEl.textContent = iniciais;
-      if (nomeEl) nomeEl.textContent = sessao.name;
-      if (emailEl && sessao.email) emailEl.textContent = sessao.email;
-    }
+    const nome = String(sessao.name || "").trim() || "Administrador";
+    const partes = nome.split(/\s+/);
+    const iniciais = partes.length > 1
+      ? partes[0][0] + partes[partes.length - 1][0]
+      : partes[0].slice(0, 2);
+    document.querySelectorAll(".avatar-farmaceutico, .avatar-perfil-grande").forEach((avatar) => {
+      avatar.textContent = iniciais.toUpperCase();
+    });
+    document.querySelectorAll(".dados-farmaceutico strong, #titulo-perfil, #perfil-nome").forEach((alvo) => {
+      alvo.textContent = nome;
+    });
+    document.getElementById("perfil-email").textContent = sessao.email || "—";
+    document.getElementById("perfil-email-topo").textContent = sessao.email || "";
   } catch (_) {
-    location.replace("index.html?acesso=admin");
+    location.replace(PAGINA_LOGIN);
     return;
   }
 
@@ -92,7 +97,124 @@
     }
   }
 
+  const DADOS_ADMIN_DEMO = {
+    resumo: {
+      patients: 4,
+      reportsMonth: 7,
+      notifications: 12,
+      activePharmacists: 2,
+      awaitingMedicine: 2,
+      weeks: [2, 4, 3, 6, 5],
+      exams: { approved: 2, under_review: 1, denied: 1 },
+      medicines: { withdrawn: 1, available: 2, out: 1 },
+    },
+    farmaceuticos: [
+      { id: "demo-ph-1", name: "Marina Costa", cpf: "318.542.760-09", email: "marina.costa@farmasus.demo", crf: "CRF-PA 7842", unitId: "centro", unitName: "Farmácia Municipal Centro", active: true },
+      { id: "demo-ph-2", name: "Carlos Almeida", cpf: "706.193.240-60", email: "carlos.almeida@farmasus.demo", crf: "CRF-PA 6159", unitId: "sul", unitName: "Unidade de Saúde Sul", active: true },
+    ],
+    usuarios: [
+      { id: "demo-u-1", name: "Ana Paula Ribeiro", cpf: "482.731.690-17", email: "ana.ribeiro@farmasus.demo", unitName: "Farmácia Municipal Centro", examStatus: "approved", medStatus: "available", medicine: "Losartana 50 mg" },
+      { id: "demo-u-2", name: "João Victor Santos", cpf: "159.684.320-20", email: "joao.santos@farmasus.demo", unitName: "Unidade de Saúde Sul", examStatus: "under_review", medStatus: "out", medicine: "Insulina NPH" },
+      { id: "demo-u-3", name: "Beatriz Lima", cpf: "905.247.130-79", email: "beatriz.lima@farmasus.demo", unitName: "Farmácia Municipal Centro", examStatus: "approved", medStatus: "withdrawn", medicine: "Metformina 850 mg" },
+      { id: "demo-u-4", name: "Paulo Souza", cpf: "274.830.610-01", email: "paulo.souza@farmasus.demo", unitName: "Unidade de Saúde Sul", examStatus: "denied", medStatus: "available", medicine: "Sinvastatina 20 mg" },
+    ],
+    estoque: [
+      { id: "demo-med-1", medicine: "Losartana 50 mg", unitName: "Farmácia Municipal Centro", quantity: 86, minimum: 30 },
+      { id: "demo-med-2", medicine: "Insulina NPH", unitName: "Unidade de Saúde Sul", quantity: 8, minimum: 20 },
+      { id: "demo-med-3", medicine: "Metformina 850 mg", unitName: "Farmácia Municipal Centro", quantity: 140, minimum: 45 },
+      { id: "demo-med-4", medicine: "Sinvastatina 20 mg", unitName: "Unidade de Saúde Sul", quantity: 0, minimum: 25 },
+    ],
+    unidades: [
+      { id: "centro", name: "Farmácia Municipal Centro" },
+      { id: "sul", name: "Unidade de Saúde Sul" },
+    ],
+  };
+
+  function copiar(valor) {
+    return JSON.parse(JSON.stringify(valor));
+  }
+
+  function carregarDemo() {
+    const salvo = contasDemo.carregarPainel();
+    if (salvo?.farmaceuticos && salvo?.usuarios && salvo?.estoque) return salvo;
+    return copiar(DADOS_ADMIN_DEMO);
+  }
+
+  function perfilFarmaceuticoDemo({ credencial, ...perfil }) {
+    return perfil;
+  }
+
+  function persistirDemo(demo) {
+    localStorage.setItem(contasDemo.CHAVE_PAINEL, JSON.stringify(demo));
+  }
+
+  async function httpDemonstracao(metodo, caminho, corpo) {
+    const credencial = corpo?.password ? await contasDemo.gerarCredencial(corpo.password) : null;
+    const demo = carregarDemo();
+    if (metodo === "GET" && caminho === "/summary") {
+      demo.resumo.patients = demo.usuarios.length;
+      demo.resumo.activePharmacists = demo.farmaceuticos.filter((item) => item.active).length;
+      return copiar(demo.resumo);
+    }
+    if (metodo === "GET" && caminho === "/pharmacists") {
+      return { pharmacists: demo.farmaceuticos.map(perfilFarmaceuticoDemo) };
+    }
+    if (metodo === "GET" && caminho === "/users") return { users: copiar(demo.usuarios) };
+    if (metodo === "GET" && caminho === "/stock") return { stock: copiar(demo.estoque) };
+    if (metodo === "GET" && caminho === "/units") return { units: copiar(demo.unidades) };
+
+    if (metodo === "POST" && caminho === "/pharmacists/accounts") {
+      const email = corpo.email.toLowerCase();
+      const reservados = ["farmaceutico@farmasus.demo", "admin@farmasus.demo", "usuario@farmasus.demo"];
+      if (reservados.includes(email) || demo.farmaceuticos.some(f => f.email?.toLowerCase() === email)) {
+        throw new Error("Este e-mail já está cadastrado.");
+      }
+      const unidadeExistente = demo.unidades.find((item) => item.name === corpo.unitName);
+      const unidade = unidadeExistente || { id: `demo-unit-${Date.now()}`, name: corpo.unitName };
+      if (!unidadeExistente) demo.unidades.push(unidade);
+      const farmacêutico = {
+        id: `demo-ph-${Date.now()}`,
+        name: corpo.name,
+        cpf: corpo.cpf,
+        email,
+        crf: corpo.crf,
+        unitId: unidade.id,
+        unitName: unidade.name,
+        active: true,
+        credencial,
+      };
+      demo.farmaceuticos.push(farmacêutico);
+      persistirDemo(demo);
+      return { pharmacist: perfilFarmaceuticoDemo(farmacêutico) };
+    }
+
+    const idFarmaceutico = caminho.match(/^\/pharmacists\/(.+)$/)?.[1];
+    if (metodo === "PATCH" && idFarmaceutico) {
+      const farmacêutico = demo.farmaceuticos.find((item) => item.id === decodeURIComponent(idFarmaceutico));
+      if (!farmacêutico) throw new Error("Farmacêutico não encontrado.");
+      if (typeof corpo.active === "boolean") farmacêutico.active = corpo.active;
+      if (corpo.crf) farmacêutico.crf = corpo.crf;
+      if (corpo.unitName) farmacêutico.unitName = corpo.unitName;
+      if (credencial) farmacêutico.credencial = credencial;
+      persistirDemo(demo);
+      return { pharmacist: perfilFarmaceuticoDemo(farmacêutico) };
+    }
+
+    const idEstoque = caminho.match(/^\/stock\/(.+)$/)?.[1];
+    if (metodo === "PATCH" && idEstoque) {
+      const medicamento = demo.estoque.find((item) => item.id === decodeURIComponent(idEstoque));
+      if (!medicamento) throw new Error("Medicamento não encontrado.");
+      medicamento.quantity = corpo.quantity;
+      medicamento.minimum = corpo.minimum;
+      persistirDemo(demo);
+      return { stock: copiar(medicamento) };
+    }
+
+    throw new Error("Ação indisponível na demonstração.");
+  }
+
   async function http(metodo, caminho, corpo, jaRenovou) {
+    if (modoDemonstracao) return httpDemonstracao(metodo, caminho, corpo);
     const r = await fetch(API_BASE + caminho, {
       method: metodo,
       headers: {
@@ -106,7 +228,7 @@
       if (!jaRenovou && (await renovarToken()))
         return http(metodo, caminho, corpo, true);
       limparSessao();
-      location.replace("index.html?acesso=admin");
+      location.replace(PAGINA_LOGIN);
       throw new Error("Sua sessão administrativa expirou.");
     }
     const d = await r.json().catch(() => ({}));
@@ -335,7 +457,7 @@
       renderTudo();
     } catch (erro) {
       // 403 = logado, mas sem papel de administrador.
-      if (erro.status === 403) return location.replace("index.html?acesso=admin");
+      if (erro.status === 403) return location.replace(PAGINA_LOGIN);
       toast(erro.message, "erro");
     } finally {
       atualizacaoEmAndamento = false;
@@ -361,7 +483,8 @@
     $("fm-name").readOnly = Boolean(f);
     $("fm-cpf").readOnly = Boolean(f);
     $("fm-email").readOnly = Boolean(f);
-    $("bloco-senha-farmaceutico").hidden = Boolean(f);
+    $("bloco-senha-farmaceutico").hidden = Boolean(f) && !modoDemonstracao;
+    $("fm-password-label").textContent = f ? "Nova senha de teste (opcional)" : "Senha inicial *";
     $("bloco-perfil-acesso").hidden = Boolean(f);
     $("fm-password").required = !f;
     if (f) {
@@ -370,9 +493,13 @@
       $("fm-email").value = f.email || "";
       form.elements.crf.value = f.crf || "";
       form.elements.unitName.value = f.unitName || "";
-      $("fm-nivel").textContent = "Este profissional já possui acesso à tela do farmacêutico.";
+      $("fm-nivel").textContent = modoDemonstracao
+        ? "Defina uma nova senha de teste se o cadastro foi feito sem acesso ao login."
+        : "Este profissional já possui acesso à tela do farmacêutico.";
     } else {
-      $("fm-nivel").textContent = "A conta será criada no Firebase e terá acesso à tela do farmacêutico.";
+      $("fm-nivel").textContent = modoDemonstracao
+        ? "A conta de teste poderá entrar com este e-mail e senha neste navegador e endereço."
+        : "A conta será criada no Firebase e terá acesso à tela do farmacêutico.";
       if (estado.unidades.length === 1)
         form.elements.unitName.value = estado.unidades[0].name;
     }
@@ -390,16 +517,17 @@
       dados.name = form.elements.name.value.trim();
       dados.cpf = form.elements.cpf.value.trim();
       dados.email = form.elements.email.value.trim();
-      dados.password = form.elements.password.value;
       dados.accessRole = form.elements.accessRole.value;
     }
+    const senha = form.elements.password.value;
+    if (!editandoId || (modoDemonstracao && senha)) dados.password = senha;
     const erro =
       !editandoId && !dados.name
         ? "Informe o nome completo."
         : !editandoId && !/^\S+@\S+\.\S+$/.test(dados.email)
           ? "Informe um e-mail válido."
-          : !editandoId && dados.password.length < 8
-            ? "A senha inicial deve ter pelo menos 8 caracteres."
+          : dados.password !== undefined && dados.password.length < 8
+            ? "A senha deve ter pelo menos 8 caracteres."
             : !editandoId && dados.accessRole !== "pharmacist"
               ? "Selecione o perfil de farmacêutico."
         : !CRF_VALIDO.test(dados.crf)
@@ -535,7 +663,7 @@
       p.classList.toggle("ativo", a);
     });
     document
-      .querySelectorAll(".item-menu-farmaceutico[data-view]")
+      .querySelectorAll(".item-menu-farmaceutico[data-view], .perfil-navegacao[data-view]")
       .forEach((l) => {
         const a = l.dataset.view === view;
         l.classList.toggle("ativo", a);
@@ -546,14 +674,14 @@
   }
 
   document.addEventListener("click", async (e) => {
-    // "Sair" precisa encerrar a sessão, senão o token continua no navegador.
-    if (e.target.closest(".botao-sair")) limparSessao();
     const alvo = (attr) => e.target.closest("[" + attr + "]");
     const nav = alvo("data-view");
     if (nav) {
       e.preventDefault();
       history.replaceState(null, "", "#" + nav.dataset.view);
-      return exibir(nav.dataset.view);
+      exibir(nav.dataset.view);
+      if (nav.dataset.view === "perfil") $("titulo-tela-perfil").focus();
+      return;
     }
     if (alvo("data-fechar"))
       return $(alvo("data-fechar").dataset.fechar).close();
@@ -592,6 +720,13 @@
   $("busca-usuarios").addEventListener("input", renderUsuarios);
   $("busca-estoque").addEventListener("input", renderEstoque);
   $("filtro-estoque").addEventListener("change", renderEstoque);
+  document.querySelector("[data-sair-perfil]").addEventListener("click", () => {
+    limparSessao();
+    location.replace(PAGINA_LOGIN);
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted && !sessionStorage.getItem("farmaSUSUsuario")) location.replace(PAGINA_LOGIN);
+  });
   window.addEventListener("hashchange", () => exibir(location.hash.slice(1)));
   window.addEventListener("visibilitychange", () => {
     if (!document.hidden) carregar();

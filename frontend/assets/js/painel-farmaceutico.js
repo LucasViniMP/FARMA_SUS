@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = "farmasus_farmaceutico_mvp_v1";
   const STORAGE_VERSION = 3;
+  const PAGINA_LOGIN = "login-farmaceutico.html";
   const PROFISSIONAL_ATUAL = "Marina Costa · CRF-PA 7842";
   const STATUS = Object.freeze({
     PENDENTE: "Pendente",
@@ -13,16 +14,21 @@
     REPROVADO: "Reprovado",
   });
 
-  // A tela não é apenas escondida: exige sessão de farmacêutico. A API repete
-  // a mesma regra no servidor, que é a autoridade definitiva.
+  // Contas reais usam o token Firebase. O atalho da tela de login abre uma
+  // demonstração local, sem conceder acesso às APIs protegidas do servidor.
+  let sessao;
   try {
-    const sessao = JSON.parse(sessionStorage.getItem("farmaSUSUsuario") || "null");
-    if (!sessao || sessao.role !== "pharmacist" || !localStorage.getItem("firebase_token")) {
-      window.location.replace("index.html");
+    sessao = JSON.parse(sessionStorage.getItem("farmaSUSUsuario") || "null");
+    if (
+      !sessao ||
+      sessao.role !== "pharmacist" ||
+      (!sessao.demo && !localStorage.getItem("firebase_token"))
+    ) {
+      window.location.replace(PAGINA_LOGIN);
       return;
     }
   } catch (_) {
-    window.location.replace("index.html");
+    window.location.replace(PAGINA_LOGIN);
     return;
   }
 
@@ -51,6 +57,7 @@
   const DADOS_INICIAIS = {
     version: STORAGE_VERSION,
     profissional: PROFISSIONAL_ATUAL,
+    unidade: "Farmácia Municipal Centro",
     clientes: [
       {
         id: "PAC-0184",
@@ -516,23 +523,43 @@
   }
 
   function carregarEstado() {
-    // Não há modo de demonstração: esta tela sempre começa vazia e recebe
-    // apenas registros persistidos no Firebase pela API.
-    return {
-      version: STORAGE_VERSION,
-      profissional: "",
-      clientes: [],
-      laudos: [],
-      medicamentos: [],
-    };
+    if (tokenFirebase()) {
+      return {
+        version: STORAGE_VERSION,
+        profissional: sessao.name || "Farmacêutico",
+        clientes: [],
+        laudos: [],
+        medicamentos: [],
+      };
+    }
+    try {
+      const salvo = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (
+        salvo &&
+        Array.isArray(salvo.laudos) &&
+        Array.isArray(salvo.medicamentos)
+      ) {
+        salvo.version = STORAGE_VERSION;
+        if (!Array.isArray(salvo.clientes)) salvo.clientes = clientesDosLaudos(salvo.laudos);
+        return salvo;
+      }
+    } catch (_) {
+      // Um estado inválido não deve impedir a abertura do painel.
+    }
+    return copiarDados(DADOS_INICIAIS);
   }
 
   function persistirEstado() {
-    // As alterações são persistidas pela API, não no navegador.
+    if (tokenFirebase()) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+    } catch (_) {
+      mostrarToast("Não foi possível salvar as alterações neste navegador.", "erro");
+    }
   }
 
   function tokenFirebase() {
-    return localStorage.getItem("firebase_token") || "";
+    return sessao.demo ? "" : localStorage.getItem("firebase_token") || "";
   }
 
   async function renovarTokenFirebase() {
@@ -585,37 +612,43 @@
       const dados = await requisitarBackend("/api/pharmacist/state");
       estado = {
         version: STORAGE_VERSION,
-        profissional: dados.professional || PROFISSIONAL_ATUAL,
+        profissional: dados.professional || sessao.name || "Farmacêutico",
         unidade: dados.unitName || "Unidade farmacêutica",
         clientes: Array.isArray(dados.clientes) ? dados.clientes : [],
         laudos: Array.isArray(dados.laudos) ? dados.laudos : [],
         medicamentos: Array.isArray(dados.medicamentos) ? dados.medicamentos : [],
       };
-      aplicarIdentidadeBackend(dados);
+      aplicarIdentidade(dados);
       renderizarTudo();
     } catch (erro) {
       mostrarToast(erro.message || "Não foi possível carregar os dados do servidor.", "erro");
     }
   }
 
-  function aplicarIdentidadeBackend(dados) {
-    const profissional = String(dados.professional || "Farmacêutico");
-    const nome = profissional.split(" · ")[0];
-    const partes = nome.trim().split(/\s+/).filter(Boolean);
+  function aplicarIdentidade(dados = {}) {
+    const [nomeProfissional, registro] = String(dados.professional || "").split(" · ");
+    const nome = nomeProfissional.trim() || String(sessao.name || "").trim() || "Farmacêutico";
+    const partes = nome.split(/\s+/);
     const iniciais = partes.length > 1
       ? `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase()
       : nome.slice(0, 2).toUpperCase();
     const primeiroNome = partes[0] || "Farmacêutico";
-    const unidade = dados.unitName || "Unidade farmacêutica";
+    const unidade = dados.unitName;
 
     const titulo = elemento("titulo-visao-geral");
     if (titulo) titulo.textContent = `Olá, ${primeiroNome}`;
-    document.querySelectorAll(".dados-farmaceutico strong, .resumo-perfil h3").forEach((alvo) => {
+    document.querySelectorAll(".dados-farmaceutico strong, #titulo-perfil, #perfil-nome").forEach((alvo) => {
       alvo.textContent = nome;
     });
-    document.querySelectorAll(".avatar-farmaceutico, .avatar-perfil-ampliado").forEach((alvo) => {
+    document.querySelectorAll(".avatar-farmaceutico, .avatar-perfil-grande").forEach((alvo) => {
       alvo.textContent = iniciais;
     });
+    definirTexto("perfil-email", sessao.email || "—");
+    definirTexto("perfil-email-topo", sessao.email || "");
+    definirTexto("perfil-crf", registro || "—");
+    definirTexto("perfil-unidade", unidade || "—");
+    if (!unidade) return;
+
     document.querySelectorAll(".unidade-painel strong").forEach((alvo) => {
       alvo.textContent = unidade;
     });
@@ -623,6 +656,16 @@
     if (escopo) {
       escopo.textContent = `Dados compartilhados pela ${unidade}. Registros e estoque de outras unidades não ficam visíveis aqui.`;
     }
+  }
+
+  function aplicarIdentidadeDemo() {
+    const professional = sessao.crf
+      ? `${sessao.name} · ${sessao.crf}`
+      : PROFISSIONAL_ATUAL;
+    const unitName = sessao.unitName || DADOS_INICIAIS.unidade;
+    estado.profissional = professional;
+    estado.unidade = unitName;
+    aplicarIdentidade({ professional, unitName });
   }
 
   async function executarNoBackend(caminho, metodo, corpo) {
@@ -1637,14 +1680,16 @@
       painel.hidden = !ativo;
       painel.classList.toggle("ativo", ativo);
     });
-    document.querySelectorAll(".item-menu-farmaceutico[data-view]").forEach((link) => {
+    document.querySelectorAll(".item-menu-farmaceutico[data-view], .perfil-navegacao[data-view]").forEach((link) => {
       const ativo = link.dataset.view === view;
       link.classList.toggle("ativo", ativo);
       if (ativo) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
     const restaurarDemonstracao = elemento("restaurar-demonstracao");
-    if (restaurarDemonstracao) restaurarDemonstracao.hidden = true;
+    if (restaurarDemonstracao) {
+      restaurarDemonstracao.hidden = view === "visao-geral" || view === "perfil" || !sessao.demo;
+    }
     if (atualizarHash && window.location.hash !== `#${view}`) {
       window.history.replaceState(null, "", `#${encodeURIComponent(view)}`);
     }
@@ -1698,11 +1743,23 @@
   }
 
   function configurarEventos() {
+    document.querySelector("[data-sair-perfil]")?.addEventListener("click", () => {
+      localStorage.removeItem("firebase_token");
+      localStorage.removeItem("firebase_refresh_token");
+      sessionStorage.removeItem("farmaSUSUsuario");
+      window.location.replace(PAGINA_LOGIN);
+    });
+    window.addEventListener("pageshow", (evento) => {
+      if (evento.persisted && !sessionStorage.getItem("farmaSUSUsuario")) {
+        window.location.replace(PAGINA_LOGIN);
+      }
+    });
     document.addEventListener("click", (evento) => {
       const nav = evento.target.closest("[data-view]");
       if (nav) {
         evento.preventDefault();
         exibirView(nav.dataset.view, true);
+        if (nav.dataset.view === "perfil") elemento("titulo-tela-perfil")?.focus();
         return;
       }
       const acao = evento.target.closest("[data-action]");
@@ -1726,8 +1783,6 @@
     elemento("busca-clientes")?.addEventListener("input", renderizarClientes);
     elemento("busca-medicamentos")?.addEventListener("input", renderizarMedicamentos);
     elemento("filtro-disponibilidade")?.addEventListener("change", renderizarMedicamentos);
-    elemento("abrir-perfil-farmaceutico")?.addEventListener("click", () => abrirDialog(elemento("modal-perfil-farmaceutico")));
-    elemento("fechar-modal-perfil")?.addEventListener("click", () => fecharDialog(elemento("modal-perfil-farmaceutico")));
     elemento("fechar-modal-laudo")?.addEventListener("click", () => fecharDialog(elemento("modal-laudo")));
     elemento("fechar-detalhe-medicamento")?.addEventListener("click", () => fecharDialog(elemento("modal-detalhe-medicamento")));
     elemento("abrir-cadastro-cliente")?.addEventListener("click", abrirCadastroCliente);
@@ -1770,7 +1825,7 @@
       }
     });
 
-    ["modal-perfil-farmaceutico", "modal-laudo", "modal-reprovacao", "modal-detalhe-medicamento", "modal-medicamento", "modal-cadastro-cliente", "modal-pedido-manual"].forEach((id) => {
+    ["modal-laudo", "modal-reprovacao", "modal-detalhe-medicamento", "modal-medicamento", "modal-cadastro-cliente", "modal-pedido-manual"].forEach((id) => {
       const dialog = elemento(id);
       dialog?.addEventListener("click", (evento) => {
         if (evento.target === dialog) fecharDialog(dialog);
@@ -1781,6 +1836,7 @@
       const confirmado = window.confirm("Restaurar todos os dados da demonstração? As alterações feitas serão perdidas.");
       if (!confirmado) return;
       estado = copiarDados(DADOS_INICIAIS);
+      aplicarIdentidadeDemo();
       persistirEstado();
       renderizarTudo();
       mostrarToast("Dados da demonstração restaurados.");
@@ -1788,11 +1844,9 @@
   }
 
   async function iniciar() {
-    if (!tokenFirebase()) {
-      window.location.replace("index.html");
-      return;
-    }
     configurarEventos();
+    if (sessao.demo) aplicarIdentidadeDemo();
+    else aplicarIdentidade();
     renderizarTudo();
     exibirView(viewInicial(), false);
     await carregarEstadoBackend();

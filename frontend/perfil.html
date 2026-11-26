@@ -9,67 +9,29 @@
     />
     <title>Meu Perfil | FarmaSUS</title>
     <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/painel-lateral.css" />
     <link rel="stylesheet" href="css/informacoes.css" />
     <link rel="stylesheet" href="css/perfil.css" />
+    <script src="assets/js/tema.js"></script>
+    <script src="assets/js/usuario-sidebar.js" defer></script>
     <script src="assets/js/painel-perfil.js" defer></script>
   </head>
-  <body class="pagina-informacoes pagina-perfil">
-    <header class="cabecalho cabecalho-perfil">
-      <span class="titulo-cabecalho-pagina">MEU PERFIL</span>
-      <a class="marca" href="inicio.html" aria-label="FarmaSUS - início">
-        <span class="cruz-marca" aria-hidden="true"></span>
-        <span>FarmaSUS</span>
-      </a>
-    </header>
+  <body class="pagina-painel pagina-cliente">
+    <div class="estrutura-farmaceutico">
+      <aside class="menu-lateral-farmaceutico" data-menu-cliente="perfil" aria-label="Navegação da área do cliente"></aside>
 
-    <div class="estrutura-informacoes">
-      <aside class="menu-lateral" aria-label="Navegação principal">
-        <a class="perfil-menu ativo" href="perfil.html" aria-current="page">
-          <span class="avatar-perfil" aria-hidden="true">--</span>
-          <span class="nome-perfil">...</span>
-        </a>
+      <main class="conteudo-farmaceutico conteudo-cliente conteudo-perfil" id="conteudo-perfil">
+        <header class="cabecalho-painel cabecalho-perfil-painel" data-tema-perfil>
+          <h1>Meu perfil</h1>
+        </header>
 
-        <nav class="navegacao-lateral">
-          <a class="item-menu" href="inicio.html">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path class="icone-solido" d="M12 2.8 2.5 11h2.7v9.2h5v-5.6h3.6v5.6h5V11h2.7L12 2.8Z"></path>
-            </svg>
-            <span>Início</span>
-          </a>
-
-          <a class="item-menu" href="exames.html">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path class="icone-solido" d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 2.2V8h3.8L13 4.2Z"></path>
-              <path class="detalhe-icone" d="M8 12h7M8 16h7"></path>
-            </svg>
-            <span>Exames</span>
-          </a>
-
-          <a class="item-menu" href="medicamentos.html">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <rect class="icone-solido" x="2.8" y="8.2" width="18.4" height="7.6" rx="3.8" transform="rotate(-45 12 12)"></rect>
-              <path class="detalhe-icone" d="m9.3 9.3 5.4 5.4"></path>
-            </svg>
-            <span>Medicamentos</span>
-          </a>
-
-          <a class="item-menu" href="informacoes.html">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path class="icone-solido" d="M12 22a2.4 2.4 0 0 0 2.35-2h-4.7A2.4 2.4 0 0 0 12 22Zm6-14A6 6 0 0 0 6 8c0 4.8-2 6.4-3 8v2h18v-2c-1-1.6-3-3.2-3-8Z"></path>
-            </svg>
-            <span>Informações</span>
-          </a>
-        </nav>
-      </aside>
-
-      <main class="conteudo-informacoes conteudo-perfil" id="conteudo-perfil">
         <section class="painel-perfil" aria-labelledby="titulo-perfil">
           <div class="topo-painel-perfil">
             <span class="avatar-perfil-grande" aria-hidden="true">--</span>
 
             <div class="cabecalho-acoes-perfil">
               <div>
-                <h1 id="titulo-perfil">Carregando...</h1>
+                <h2 id="titulo-perfil">Carregando...</h2>
                 <p class="email-perfil-topo">...</p>
               </div>
               <button class="botao-secundario" id="botao-editar-perfil" type="button" aria-pressed="false">
@@ -154,6 +116,9 @@
 
             <div class="mensagem-formulario largura-total" data-mensagem-formulario role="status" aria-live="polite"></div>
           </form>
+          <footer class="rodape-perfil">
+            <button class="botao-sair-perfil" type="button" data-sair-perfil>Sair</button>
+          </footer>
         </section>
       </main>
     </div>

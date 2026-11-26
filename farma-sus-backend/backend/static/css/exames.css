@@ -374,8 +374,8 @@ a.item-menu:hover {
   border-bottom: 0;
 }
 
-.tabela-exames tr:hover td {
-  background: #fafcfc;
+.tabela-exames tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--cor-principal) 7%, transparent);
 }
 
 .nome-arquivo {

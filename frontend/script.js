@@ -2,8 +2,26 @@
   "use strict";
 
   const TAMANHO_MINIMO_SENHA = 8;
-  const acessoAdministrativo =
-    new URLSearchParams(window.location.search).get("acesso") === "admin";
+  const ACESSOS_DEMONSTRACAO = Object.freeze({
+    patient: {
+      email: "usuario@farmasus.demo",
+      senha: "FarmaSUS#2026",
+      name: "Usuário Demonstração",
+      role: "patient",
+    },
+    pharmacist: {
+      email: "farmaceutico@farmasus.demo",
+      senha: "FarmaSUS#2026",
+      name: "Marina Costa",
+      role: "pharmacist",
+    },
+    admin: {
+      email: "admin@farmasus.demo",
+      senha: "FarmaSUS#2026",
+      name: "Administrador FarmaSUS",
+      role: "admin",
+    },
+  });
 
   const mensagensObrigatorias = {
     nomeCompleto: "Informe seu nome completo.",
@@ -149,26 +167,6 @@
     };
   }
 
-  function configurarAcessoAdministrativo() {
-    if (!acessoAdministrativo) return;
-
-    document.title = "Acesso administrativo | FarmaSUS";
-    const titulo = document.getElementById("titulo-pagina");
-    const introducao = titulo?.nextElementSibling;
-    const formulario = document.getElementById("formulario-login");
-    const linkAlternativo = document.querySelector(".link-alternativo");
-
-    if (titulo) titulo.textContent = "Acesso administrativo";
-    if (introducao)
-      introducao.textContent = "Entre com as credenciais da sua conta de administrador.";
-    if (formulario?.querySelector("button[type='submit']"))
-      formulario.querySelector("button[type='submit']").textContent = "Entrar como administrador";
-    if (linkAlternativo) {
-      linkAlternativo.innerHTML =
-        'Este acesso é restrito a administradores cadastrados. <a href="index.html">Voltar ao login padrão</a>';
-    }
-  }
-
   function obterDadosCadastro(form) {
     return {
       credenciais: {
@@ -195,45 +193,47 @@
     }
   }
 
-  async function entrarComFirebase(credenciais) {
+  async function entrarComFirebase(credenciais, perfil) {
+    const acessoDemo = Object.values(ACESSOS_DEMONSTRACAO).find(
+      (acesso) =>
+        acesso.email === credenciais.email && acesso.senha === credenciais.senha,
+    );
+    if (acessoDemo) {
+      return {
+        modo: "demo",
+        email: acessoDemo.email,
+        name: acessoDemo.name,
+        role: acessoDemo.role,
+      };
+    }
+
+    if (perfil === "pharmacist" && window.FarmaSUSContasDemo) {
+      const conta = await window.FarmaSUSContasDemo.autenticarFarmaceutico(
+        credenciais.email, credenciais.senha,
+      );
+      if (conta) return conta;
+    }
+
     exigirServidorFarmaSUS();
 
+    let response;
     try {
-      const response = await fetch("/api/auth/login", {
+      response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(credenciais),
       });
-
-      let data = {};
-      try {
-        data = await response.json();
-      } catch (_) {
-        throw new Error(
-          "Erro de resposta do servidor (HTTP " +
-            response.status +
-            "). Verifique se o backend está rodando.",
-        );
-      }
-
-      if (!response.ok) {
-        throw new Error(data.error || "Falha na autenticação.");
-      }
-      return data;
-    } catch (err) {
-      // O acesso administrativo nunca pode cair em modo local: sem servidor,
-      // não há como confirmar o papel da conta de forma segura.
-      if (acessoAdministrativo || (err.message && (
-        err.message.includes("servidor") || err.message.includes("Abra o FarmaSUS")
-      ))) {
-        throw err;
-      }
-      return {
-        modo: "local",
-        email: credenciais.email,
-        name: credenciais.email.split("@")[0],
-      };
+    } catch (_) {
+      throw new Error("Não foi possível conectar ao servidor de login.");
     }
+
+    const data = await response.json().catch(() => {
+      throw new Error(`O servidor de login respondeu com HTTP ${response.status}. Abra o FarmaSUS pelo servidor Flask.`);
+    });
+    if (!response.ok) {
+      throw new Error(data.error || "Falha na autenticação.");
+    }
+    return data;
   }
 
   // Cadastro de usuário conectando ao Firebase Authentication e Firestore
@@ -326,34 +326,44 @@
       return;
     }
 
+    if (form.dataset.autenticando) return;
+    form.dataset.autenticando = "true";
+    limparMensagem(form);
     try {
       const creds = obterCredenciaisLogin(form);
-      const resultado = await entrarComFirebase(creds);
-
-      if (acessoAdministrativo && resultado.role !== "admin") {
-        throw new Error("Esta conta não possui acesso administrativo.");
+      const resultado = await entrarComFirebase(creds, form.dataset.perfilLogin);
+      const role = resultado.role || "patient";
+      if (role !== form.dataset.perfilLogin) {
+        throw new Error("Esta conta pertence a outro perfil. Entre pela tela de login do seu perfil.");
       }
 
       const usuarioSessao = {
         email: resultado.email || creds.email,
         name: resultado.name || creds.email.split("@")[0],
-        role: resultado.role || "patient",
+        role,
         cpf: resultado.cpf || "",
         telefone: resultado.telefone || "",
         dataNascimento: resultado.dataNascimento || "",
+        crf: resultado.crf || "",
+        unitName: resultado.unitName || "",
         token: resultado.token || "",
+        demo: resultado.modo === "demo",
       };
 
       if (resultado.token) {
         localStorage.setItem("firebase_token", resultado.token);
+      } else {
+        localStorage.removeItem("firebase_token");
       }
       if (resultado.refreshToken) {
         localStorage.setItem("firebase_refresh_token", resultado.refreshToken);
+      } else {
+        localStorage.removeItem("firebase_refresh_token");
       }
 
       sessionStorage.setItem("farmaSUSUsuario", JSON.stringify(usuarioSessao));
 
-      if (resultado.name || resultado.cpf) {
+      if (role === "patient" && (resultado.name || resultado.cpf)) {
         localStorage.setItem(
           "farmasus_dados_perfil",
           JSON.stringify({
@@ -365,23 +375,16 @@
         );
       }
 
-      mostrarMensagem(
-        form,
-        "sucesso",
-        resultado.role === "admin"
-          ? "Login validado com sucesso! Abrindo área administrativa..."
-          : resultado.role === "pharmacist"
-            ? "Login validado com sucesso! Abrindo área do farmacêutico..."
-            : "Login validado com sucesso! Abrindo área de início...",
-      );
+      mostrarMensagem(form, "sucesso", "Você entrou com sucesso.");
       window.setTimeout(() => {
         const destino =
-          { admin: "admin.html", pharmacist: "farmaceutico.html" }[
-            resultado.role
-          ] || "inicio.html";
+          { admin: "admin.html", pharmacist: "farmaceutico.html" }[role] ||
+          "inicio.html";
+        delete form.dataset.autenticando;
         window.location.href = destino;
       }, 900);
     } catch (erro) {
+      delete form.dataset.autenticando;
       mostrarMensagem(
         form,
         "erro",
@@ -419,6 +422,7 @@
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (form.dataset.autenticando) return;
       limparMensagem(form);
 
       const result = validarFormulario(form);
@@ -467,7 +471,24 @@
     });
   }
 
-  configurarAcessoAdministrativo();
+  function configurarAcessoDemonstracao() {
+    const form = document.getElementById("formulario-login");
+    const button = form?.querySelector("[data-acesso-demo]");
+    if (!button) return;
+
+    button.addEventListener("click", async () => {
+      if (form.dataset.autenticando) return;
+      const acesso = ACESSOS_DEMONSTRACAO[form.dataset.perfilLogin];
+
+      form.elements.email.value = acesso.email;
+      form.elements.senha.value = acesso.senha;
+      limparErroCampo(form.elements.email);
+      limparErroCampo(form.elements.senha);
+      await processarFormularioValido(form);
+    });
+  }
+
+  configurarAcessoDemonstracao();
   configurarMascaraCpf();
   configurarLimiteNascimento();
   document

@@ -9,7 +9,6 @@
   const userAvatar = document.getElementById("user-avatar");
   const userName = document.getElementById("user-name");
 
-  const ALLOWED_EXTS = ["pdf", "png", "jpg", "jpeg", "webp", "txt"];
   const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
   function obterHeaders() {
@@ -81,7 +80,7 @@
           <tr>
             <td colspan="5" class="estado-vazio">
               <strong>Nenhum laudo ou exame enviado ainda</strong>
-              Arraste um arquivo PDF, JPG ou PNG para começar.
+              Envie um arquivo PDF para começar.
             </td>
           </tr>
         `;
@@ -136,9 +135,8 @@
   }
 
   async function enviarArquivo(file) {
-    const ext = file.name.split(".").pop().toLowerCase();
-    if (!ALLOWED_EXTS.includes(ext) || file.size > MAX_BYTES) {
-      statusMsg.textContent = "Use PDF, JPG, PNG ou TXT de até 10 MB.";
+    if (!/\.pdf$/i.test(file.name) || file.size > MAX_BYTES) {
+      statusMsg.textContent = "Selecione um arquivo PDF de até 10 MB.";
       statusMsg.style.color = "var(--erro)";
       return;
     }
