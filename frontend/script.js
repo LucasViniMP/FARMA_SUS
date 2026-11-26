@@ -185,14 +185,18 @@
   }
 
   // Comunicação com o backend Firebase / Firestore
-  async function entrarComFirebase(credenciais) {
-    if (window.location.protocol === "file:") {
-      return {
-        modo: "local",
-        email: credenciais.email,
-        name: credenciais.email.split("@")[0],
-      };
+  function exigirServidorFarmaSUS() {
+    if (window.location.protocol === "file:" || window.location.port === "5500") {
+      const porta = window.location.port || "arquivo local";
+      throw new Error(
+        "Abra o FarmaSUS pelo Flask em http://localhost:5000. " +
+        "Não use Live Server (porta " + porta + ") para login ou cadastro.",
+      );
     }
+  }
+
+  async function entrarComFirebase(credenciais) {
+    exigirServidorFarmaSUS();
 
     try {
       const response = await fetch("/api/auth/login", {
@@ -219,7 +223,9 @@
     } catch (err) {
       // O acesso administrativo nunca pode cair em modo local: sem servidor,
       // não há como confirmar o papel da conta de forma segura.
-      if (acessoAdministrativo || (err.message && err.message.includes("servidor"))) {
+      if (acessoAdministrativo || (err.message && (
+        err.message.includes("servidor") || err.message.includes("Abra o FarmaSUS")
+      ))) {
         throw err;
       }
       return {
@@ -240,15 +246,7 @@
       dataNascimento: dadosCadastro.perfil.dataNascimento,
     };
 
-    if (window.location.protocol === "file:") {
-      return {
-        modo: "local",
-        email: payload.email,
-        name: payload.nomeCompleto,
-        cpf: payload.cpf,
-        dataNascimento: payload.dataNascimento,
-      };
-    }
+    exigirServidorFarmaSUS();
 
     try {
       const response = await fetch("/api/auth/register", {

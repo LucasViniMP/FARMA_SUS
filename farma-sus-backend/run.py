@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -14,4 +15,8 @@ except ModuleNotFoundError:
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    # O padrão é seguro para uso local. Para teste em outro aparelho na mesma
+    # rede, defina FARMASUS_HOST=0.0.0.0 no arquivo .env.
+    host = os.getenv("FARMASUS_HOST", "127.0.0.1")
+    port = int(os.getenv("FARMASUS_PORT", "5000"))
+    app.run(host=host, port=port, debug=False)
