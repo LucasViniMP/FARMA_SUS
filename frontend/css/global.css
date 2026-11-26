@@ -397,3 +397,799 @@ input {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============ CONTROLE DE TEMA (CLARO / ESCURO) ============ */
+.botao-tema-cabecalho {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  color: var(--titulo);
+  background: var(--fundo-pagina);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.cabecalho:has(.usuario-cabecalho) .botao-tema-cabecalho {
+  margin-right: 12px;
+}
+
+.cabecalho-perfil .botao-tema-cabecalho {
+  margin-left: 0;
+}
+
+.botao-tema-cabecalho:hover {
+  border-color: var(--cor-principal);
+  color: var(--cor-principal);
+}
+
+.botao-tema-cabecalho:focus-visible {
+  outline: 3px solid rgb(29 127 138 / 24%);
+  outline-offset: 2px;
+}
+
+.botao-tema-cabecalho svg,
+.botao-tema-lateral svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.botao-tema-lateral {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--farma-borda, var(--borda));
+  border-radius: 10px;
+  color: var(--farma-texto, var(--texto));
+  background: var(--farma-fundo, var(--fundo-pagina));
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.botao-tema-lateral:hover {
+  border-color: var(--farma-cor, var(--cor-principal));
+  color: var(--farma-cor-forte, var(--cor-principal));
+  background: var(--farma-cor-suave, #eaf5f6);
+}
+
+@media (max-width: 640px) {
+  .botao-tema-cabecalho span {
+    display: none;
+  }
+
+  .botao-tema-cabecalho {
+    padding: 8px;
+  }
+}
+
+/* ============ MODO ESCURO (LIMPO, NITIDO E CONFORTAVEL) ============ */
+html[data-tema="dark"] {
+  color-scheme: dark;
+  --fundo-pagina: #0b1116;
+  --superficie: #151d24;
+  --titulo: #f8fafc;
+  --texto: #e2e8f0;
+  --texto-secundario: #94a3b8;
+  --cor-principal: #38d9e8;
+  --cor-principal-hover: #5ce4f0;
+  --borda: #2a3847;
+  --erro: #ff7b72;
+  --fundo-erro: #2d1619;
+  --sucesso: #4ade80;
+  --fundo-sucesso: #122a1f;
+  background: #0b1116;
+}
+
+html[data-tema="dark"] body {
+  background: #0b1116;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .cabecalho,
+html[data-tema="dark"] .menu-lateral {
+  border-color: #253240;
+  background: #121920;
+}
+
+html[data-tema="dark"] .botao-principal,
+html[data-tema="dark"] .botao-primario {
+  background: #168a97;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .botao-principal:hover,
+html[data-tema="dark"] .botao-primario:hover {
+  background: #1ca0af;
+}
+
+html[data-tema="dark"] .botao-tema-cabecalho {
+  background: #18222b;
+  border-color: #2e3d4d;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .botao-tema-cabecalho:hover {
+  border-color: #38d9e8;
+  color: #38d9e8;
+  background: #1d2a36;
+}
+
+html[data-tema="dark"] .campo input,
+html[data-tema="dark"] .campo select,
+html[data-tema="dark"] .campo textarea {
+  background: #0d141a;
+  border-color: #2e3d4d;
+  color: #f1f5f9;
+}
+
+html[data-tema="dark"] .campo input::placeholder {
+  color: #7c8ea3;
+}
+
+html[data-tema="dark"] .campo input:hover {
+  border-color: #465b70;
+}
+
+html[data-tema="dark"] .campo input:focus {
+  border-color: #38d9e8;
+  box-shadow: 0 0 0 3px rgb(56 217 232 / 18%);
+}
+
+html[data-tema="dark"] .alternar-senha {
+  color: #94a3b8;
+}
+
+html[data-tema="dark"] .alternar-senha:hover {
+  background: #1c2833;
+  color: #38d9e8;
+}
+
+html[data-tema="dark"] .mensagem-formulario.erro {
+  border-color: rgb(255 123 114 / 45%);
+}
+
+html[data-tema="dark"] .mensagem-formulario.sucesso {
+  border-color: rgb(74 222 128 / 45%);
+}
+
+/* --- Telas do Paciente (Início, Exames, Medicamentos, Informações, Perfil) --- */
+html[data-tema="dark"] .perfil-menu {
+  border-bottom-color: #253240;
+}
+
+html[data-tema="dark"] .perfil-menu:hover {
+  background: #1a242e;
+}
+
+html[data-tema="dark"] .perfil-menu.ativo {
+  background: #162c35;
+  box-shadow: inset 0 0 0 1px #255060;
+}
+
+html[data-tema="dark"] .avatar-perfil,
+html[data-tema="dark"] .avatar-perfil-grande {
+  background: #168a97;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .item-menu {
+  color: #cbd5e1;
+}
+
+html[data-tema="dark"] .item-menu:hover {
+  color: #ffffff;
+  background: #1a242e;
+}
+
+html[data-tema="dark"] .item-menu .icone-caixa,
+html[data-tema="dark"] .item-menu svg {
+  color: #94a3b8;
+  background: #1e2a36;
+}
+
+html[data-tema="dark"] .item-menu.ativo {
+  color: #38d9e8;
+  background: #152b34;
+  box-shadow: inset 0 0 0 1px #255060;
+}
+
+html[data-tema="dark"] .item-menu.ativo .icone-caixa,
+html[data-tema="dark"] .item-menu.ativo svg {
+  background: #168a97;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .icone-introducao {
+  background: #168a97;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .etiqueta-categoria,
+html[data-tema="dark"] .categoria-detalhes {
+  background: #162e38;
+  color: #5ce4f0;
+  border: 1px solid #255060;
+}
+
+html[data-tema="dark"] .foto-produto,
+html[data-tema="dark"] .imagem-laudo {
+  background: #10171d;
+  border-color: #2e4c5c;
+  color: #5ce4f0;
+}
+
+html[data-tema="dark"] .resumo-notificacoes {
+  background: #152b34;
+  border: 1px solid #255060;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .fechar-resumo {
+  color: #94a3b8;
+}
+
+html[data-tema="dark"] .fechar-resumo:hover {
+  background: #1c3a46;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .filtros {
+  background: #151d24;
+  border-color: #283542;
+}
+
+html[data-tema="dark"] .botao-filtro {
+  color: #94a3b8;
+}
+
+html[data-tema="dark"] .botao-filtro:hover {
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .botao-filtro.ativo {
+  background: #168a97;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .cartao-aviso {
+  background: #151d24;
+  border-color: #283542;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .cartao-aviso.nao-lido {
+  background: #17232c;
+  border-color: #2c5263;
+}
+
+html[data-tema="dark"] .cartao-aviso h3 {
+  color: #f8fafc;
+}
+
+html[data-tema="dark"] .rodape-cartao {
+  border-top-color: #253240;
+}
+
+html[data-tema="dark"] .botao-ver-mais {
+  background: #18222b;
+  border-color: #2e3d4d;
+  color: #5ce4f0;
+}
+
+html[data-tema="dark"] .botao-ver-mais:hover {
+  background: #1d2a36;
+  border-color: #38d9e8;
+}
+
+html[data-tema="dark"] .botao-adicionar {
+  background: #168a97;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .botao-adicionar:hover {
+  background: #1ca0af;
+}
+
+html[data-tema="dark"] .fechar-modal {
+  background: #1e2a36;
+  color: #cbd5e1;
+}
+
+html[data-tema="dark"] .fechar-modal:hover {
+  background: #283746;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .campo-modal input,
+html[data-tema="dark"] .campo-modal select,
+html[data-tema="dark"] .campo-modal textarea {
+  background: #0d141a;
+  border-color: #2e3d4d;
+  color: #f1f5f9;
+}
+
+html[data-tema="dark"] .estado-vazio {
+  background: #11181f;
+  border-color: #2a3847;
+  color: #94a3b8;
+}
+
+html[data-tema="dark"] .situacao.pendente {
+  background: #2b2210;
+  border-color: rgb(252 211 77 / 35%);
+  color: #fcd34d;
+}
+
+html[data-tema="dark"] .usuario-cabecalho,
+html[data-tema="dark"] .badge-modo,
+html[data-tema="dark"] .mode-badge {
+  background: #18222b;
+  border-color: #2e3d4d;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .mode-badge.firebase {
+  background: #122a1f;
+  border-color: rgb(74 222 128 / 40%);
+  color: #4ade80;
+}
+
+html[data-tema="dark"] .cartao-resumo,
+html[data-tema="dark"] .cartao-acao,
+html[data-tema="dark"] .cartao-medicamento,
+html[data-tema="dark"] .cartao-informacao,
+html[data-tema="dark"] .cartao-upload,
+html[data-tema="dark"] .cartao-tabela,
+html[data-tema="dark"] .cartao,
+html[data-tema="dark"] dialog.modal-medicamento,
+html[data-tema="dark"] dialog.modal-informacao {
+  background: #151d24;
+  border-color: #283542;
+  color: #e2e8f0;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 28%);
+}
+
+html[data-tema="dark"] .dropzone {
+  background: #10171d;
+  border-color: #2e4c5c;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .dropzone:hover,
+html[data-tema="dark"] .dropzone.dragover {
+  background: #15252e;
+  border-color: #38d9e8;
+}
+
+html[data-tema="dark"] .cartao-acao:hover {
+  border-color: #38d9e8;
+  background: #19232c;
+}
+
+html[data-tema="dark"] .icone-resumo {
+  color: #5ce4f0;
+  background: #162e38;
+}
+
+html[data-tema="dark"] .selo-alerta,
+html[data-tema="dark"] .icone-alerta {
+  color: #fbbf24;
+  background: #2b2210;
+}
+
+html[data-tema="dark"] .tabela-exames thead th,
+html[data-tema="dark"] .tabela-exames th {
+  background: #1a242e;
+  color: #cbd5e1;
+  border-bottom-color: #2a3847;
+}
+
+html[data-tema="dark"] .tabela-exames td {
+  border-bottom-color: #222e3a;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .tabela-exames tbody tr:hover {
+  background: #1b2630;
+}
+
+html[data-tema="dark"] .status.status-review {
+  background: rgb(245 158 11 / 18%);
+  color: #fcd34d;
+  border-color: rgb(252 211 77 / 35%);
+}
+
+html[data-tema="dark"] .status.status-approved {
+  background: rgb(34 197 94 / 18%);
+  color: #4ade80;
+  border-color: rgb(74 222 128 / 35%);
+}
+
+html[data-tema="dark"] .status.status-denied {
+  background: rgb(239 68 68 / 18%);
+  color: #fca5a5;
+  border-color: rgb(252 165 165 / 35%);
+}
+
+html[data-tema="dark"] .action-btn.download {
+  background: #152b34;
+  border-color: #255060;
+  color: #5ce4f0;
+}
+
+html[data-tema="dark"] .action-btn.download:hover {
+  background: #1b3844;
+}
+
+html[data-tema="dark"] .action-btn.delete {
+  background: #2d1619;
+  border-color: rgb(252 165 165 / 35%);
+  color: #fca5a5;
+}
+
+html[data-tema="dark"] .action-btn.delete:hover {
+  background: #3d1d22;
+}
+
+html[data-tema="dark"] .cartao-medicamento.vazio,
+html[data-tema="dark"] .estado-vazio-medicamentos {
+  background: #11181f;
+  border-color: #2a3847;
+}
+
+html[data-tema="dark"] .cartao-medicamento.retirado {
+  border-color: rgb(74 222 128 / 40%);
+}
+
+html[data-tema="dark"] .cartao-medicamento.pendente {
+  border-color: rgb(252 211 77 / 40%);
+  color: #fcd34d;
+  background: #221c10;
+}
+
+html[data-tema="dark"] .cabecalho-modal,
+html[data-tema="dark"] .topo-painel-perfil {
+  border-bottom-color: #253240;
+}
+
+html[data-tema="dark"] .conteudo-perfil {
+  background-color: #0b1116;
+}
+
+html[data-tema="dark"] .grade-perfil .campo input {
+  background-color: #151d24;
+  border-color: #2a3847;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .grade-perfil .campo input:not([readonly]) {
+  background-color: #0d141a;
+  border-color: #38d9e8;
+  color: #f8fafc;
+}
+
+html[data-tema="dark"] .grade-perfil .campo input:not([readonly]):focus {
+  border-color: #38d9e8;
+  box-shadow: 0 0 0 3px rgb(56 217 232 / 18%);
+}
+
+/* Botão Secundário genérico (Editar perfil, Cancelar, etc.) */
+html[data-tema="dark"] .botao-secundario {
+  background: #1a242e;
+  border: 1px solid #364758;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .botao-secundario:hover {
+  background: #22303d;
+  border-color: #4b6178;
+  color: #ffffff;
+}
+
+/* --- Telas do Farmacêutico e Administrador --- */
+html[data-tema="dark"] .pagina-farmaceutico {
+  --farma-cor: #168a97;
+  --farma-cor-forte: #38d9e8;
+  --farma-cor-suave: #162c35;
+  --farma-fundo: #0b1116;
+  --farma-superficie: #151d24;
+  --farma-titulo: #f8fafc;
+  --farma-texto: #e2e8f0;
+  --farma-texto-suave: #94a3b8;
+  --farma-borda: #283542;
+  --farma-borda-forte: #364758;
+  --farma-sucesso: #4ade80;
+  --farma-alerta: #fcd34d;
+  --farma-erro: #ff7b72;
+  background: #0b1116;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .menu-lateral-farmaceutico {
+  background: #121920;
+  border-color: #253240;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .cartao-conteudo,
+html[data-tema="dark"] .pagina-farmaceutico .cartao-indicador,
+html[data-tema="dark"] .pagina-farmaceutico .modal-farmaceutico,
+html[data-tema="dark"] .pagina-farmaceutico dialog {
+  background: #151d24;
+  border-color: #283542;
+  color: #e2e8f0;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 28%);
+}
+
+html[data-tema="dark"] .pagina-farmaceutico dialog::backdrop {
+  background: rgb(5 8 12 / 72%);
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .perfil-farmaceutico:hover {
+  background: #1a242e;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .item-menu-farmaceutico {
+  color: #cbd5e1;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .item-menu-farmaceutico:hover,
+html[data-tema="dark"] .pagina-farmaceutico .botao-sair-lateral:hover {
+  background: #1a242e;
+  color: #ffffff;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .item-menu-farmaceutico.ativo {
+  background: #152b34;
+  color: #38d9e8;
+  box-shadow: inset 0 0 0 1px #255060;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .acao-secundaria {
+  color: #5ce4f0;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .acao-secundaria:hover {
+  background: #18303a;
+  color: #8beefa;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .botao-secundario {
+  background: #1a242e;
+  border-color: #364758;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .botao-secundario:hover {
+  background: #22303d;
+  border-color: #4b6178;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .tabela-farmaceutico th {
+  background: #1a242e;
+  color: #cbd5e1;
+  border-bottom-color: #2a3847;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .tabela-farmaceutico td {
+  border-bottom-color: #222e3a;
+  color: #e2e8f0;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .tabela-farmaceutico tbody tr:hover {
+  background: #1b2630;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .campo-busca input,
+html[data-tema="dark"] .pagina-farmaceutico .campo-filtro select,
+html[data-tema="dark"] .pagina-farmaceutico .modal-formulario input,
+html[data-tema="dark"] .pagina-farmaceutico .modal-formulario select,
+html[data-tema="dark"] .pagina-farmaceutico .modal-formulario textarea {
+  background: #0d141a;
+  border-color: #2e3d4d;
+  color: #f1f5f9;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .campo-busca input::placeholder {
+  color: #7c8ea3;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .modal-formulario input[readonly] {
+  background: #1a242e;
+  color: #94a3b8;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .status.aprovado,
+html[data-tema="dark"] .pagina-farmaceutico .status.vinculado,
+html[data-tema="dark"] .pagina-farmaceutico .status.liberado,
+html[data-tema="dark"] .pagina-farmaceutico .status.disponivel,
+html[data-tema="dark"] .pagina-farmaceutico .status.status-aprovado,
+html[data-tema="dark"] .pagina-farmaceutico .status.status-vinculado,
+html[data-tema="dark"] .pagina-farmaceutico .status.status-liberado {
+  background: rgb(34 197 94 / 18%);
+  color: #4ade80;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .status.pendente,
+html[data-tema="dark"] .pagina-farmaceutico .status.em-analise,
+html[data-tema="dark"] .pagina-farmaceutico .status.status-pendente,
+html[data-tema="dark"] .pagina-farmaceutico .status.status-em-analise,
+html[data-tema="dark"] .pagina-farmaceutico .prioridade-alta {
+  background: rgb(245 158 11 / 18%);
+  color: #fcd34d;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .status.reprovado,
+html[data-tema="dark"] .pagina-farmaceutico .status.indisponivel,
+html[data-tema="dark"] .pagina-farmaceutico .status.status-reprovado {
+  background: rgb(239 68 68 / 18%);
+  color: #fca5a5;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .status.desativado,
+html[data-tema="dark"] .pagina-farmaceutico .prioridade-normal,
+html[data-tema="dark"] .pagina-farmaceutico .prioridade-baixa {
+  background: rgb(148 163 184 / 16%);
+  color: #cbd5e1;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .acoes-linha .acao-desativar:hover,
+html[data-tema="dark"] .pagina-farmaceutico .acoes-linha .acao-desativar:focus-visible {
+  background: #2d1619;
+  color: #ff7b72;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .grafico i {
+  background: #234654;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .grafico div:last-child i {
+  background: #38d9e8;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .trilho {
+  background: #222e3a;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .toast-farmaceutico {
+  background: #1a242e;
+  border-color: #364758;
+  color: #f8fafc;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .toast-farmaceutico.erro {
+  background: #2d1619;
+  border-color: rgb(255 123 114 / 45%);
+  color: #fca5a5;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .toast-farmaceutico.alerta {
+  background: #2b2210;
+  border-color: rgb(252 211 77 / 45%);
+  color: #fde68a;
+}
+
+/* Superfícies auxiliares do painel profissional.
+   Mantém farmacêutico e administrador no mesmo sistema visual do portal. */
+html[data-tema="dark"] .pagina-farmaceutico,
+html[data-tema="dark"] .pagina-farmaceutico .estrutura-farmaceutico,
+html[data-tema="dark"] .pagina-farmaceutico .conteudo-farmaceutico {
+  background: #0b1116;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .identidade-lateral,
+html[data-tema="dark"] .pagina-farmaceutico .acoes-laterais,
+html[data-tema="dark"] .pagina-farmaceutico .perfil-farmaceutico,
+html[data-tema="dark"] .pagina-farmaceutico .botao-sair-lateral,
+html[data-tema="dark"] .pagina-farmaceutico .botao-restaurar {
+  border-color: #253240;
+  color: #e2e8f0;
+  background: #121920;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .area-lateral,
+html[data-tema="dark"] .pagina-farmaceutico .dados-farmaceutico small,
+html[data-tema="dark"] .pagina-farmaceutico .icone-abrir-perfil,
+html[data-tema="dark"] .pagina-farmaceutico .descricao-painel,
+html[data-tema="dark"] .pagina-farmaceutico .data-painel,
+html[data-tema="dark"] .pagina-farmaceutico .unidade-painel small,
+html[data-tema="dark"] .pagina-farmaceutico .barra-listagem p,
+html[data-tema="dark"] .pagina-farmaceutico .ajuda-campo {
+  color: #94a3b8;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .avatar-farmaceutico,
+html[data-tema="dark"] .pagina-farmaceutico .icone-indicador {
+  color: #e8feff;
+  background: #168a97;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .campo-busca,
+html[data-tema="dark"] .pagina-farmaceutico .campo-filtro,
+html[data-tema="dark"] .pagina-farmaceutico .campo-checkbox,
+html[data-tema="dark"] .pagina-farmaceutico .campo-modal input[readonly],
+html[data-tema="dark"] .pagina-farmaceutico .modal-formulario input[readonly] {
+  border-color: #2e3d4d;
+  color: #cbd5e1;
+  background: #1a242e;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .campo-busca svg,
+html[data-tema="dark"] .pagina-farmaceutico .campo-busca:focus-within svg,
+html[data-tema="dark"] .pagina-farmaceutico .link-ver-todos,
+html[data-tema="dark"] .pagina-farmaceutico .link-arquivo {
+  color: #5ce4f0;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .estado-vazio,
+html[data-tema="dark"] .pagina-farmaceutico .tabela-container,
+html[data-tema="dark"] .pagina-farmaceutico .grade-detalhes,
+html[data-tema="dark"] .pagina-farmaceutico .grade-detalhes > div,
+html[data-tema="dark"] .pagina-farmaceutico .dados-conta,
+html[data-tema="dark"] .pagina-farmaceutico .dados-conta > div,
+html[data-tema="dark"] .pagina-farmaceutico .cabecalho-modal,
+html[data-tema="dark"] .pagina-farmaceutico .topo-cartao-conteudo {
+  border-color: #283542;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .estado-vazio {
+  color: #94a3b8;
+  background: #10171d;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .estado-vazio svg,
+html[data-tema="dark"] .pagina-farmaceutico .foto-produto,
+html[data-tema="dark"] .pagina-farmaceutico .imagem-laudo {
+  color: #5ce4f0;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .bloco-motivo,
+html[data-tema="dark"] .pagina-farmaceutico .aviso-inline {
+  border: 1px solid rgb(252 211 77 / 25%);
+  color: #fde68a;
+  background: #2b2210;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .bloco-motivo {
+  border-color: rgb(255 123 114 / 30%);
+  color: #fca5a5;
+  background: #2d1619;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .bloco-vinculo {
+  border: 1px solid rgb(74 222 128 / 30%);
+  color: #86efac;
+  background: #122a1f;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .marcador-historico {
+  border-color: #151d24;
+  box-shadow: 0 0 0 1px #2e6a77;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .modal-farmaceutico .cabecalho-modal,
+html[data-tema="dark"] .pagina-farmaceutico .modal-farmaceutico .conteudo-confirmar {
+  background: #151d24;
+}
+
+html[data-tema="dark"] .pagina-farmaceutico .scrollbar-farmaceutico,
+html[data-tema="dark"] .pagina-farmaceutico .conteudo-farmaceutico {
+  scrollbar-color: #3c5968 #10171d;
+}

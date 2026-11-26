@@ -16,3 +16,68 @@
 .botao-principal {
   margin-top: 2px;
 }
+
+/* Acesso explícito ao painel admin, sem substituir a proteção do servidor. */
+.rodape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.link-admin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 11px;
+  gap: 7px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  color: var(--texto-secundario);
+  background: var(--superficie);
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+  text-decoration: none;
+}
+
+.link-admin svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.link-admin:hover {
+  border-color: var(--cor-principal);
+  color: var(--cor-principal);
+  background: #edf7f8;
+}
+
+.link-admin:focus-visible {
+  outline: 3px solid rgb(29 127 138 / 24%);
+  outline-offset: 3px;
+}
+
+html[data-tema="dark"] .link-admin {
+  border-color: #2e3d4d;
+  color: #cbd5e1;
+  background: #18222b;
+}
+
+html[data-tema="dark"] .link-admin:hover {
+  border-color: #38d9e8;
+  color: #38d9e8;
+  background: #1d2a36;
+}
+
+@media (max-width: 420px) {
+  .rodape {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

@@ -31,7 +31,15 @@ def current_identity():
     if not token:
         return None
     try:
-        decoded = auth_client().verify_id_token(token, check_revoked=True)
+        # Firebase emite o token usando o relógio do servidor. Uma pequena
+        # tolerância evita negar uma sessão recém-criada quando o relógio local
+        # está alguns segundos adiantado/atrasado, sem deixar de checar
+        # expiração ou revogação.
+        decoded = auth_client().verify_id_token(
+            token,
+            check_revoked=True,
+            clock_skew_seconds=60,
+        )
         profile = db_client().collection("users").document(decoded["uid"]).get()
     except (ValueError, exceptions.FirebaseError):
         return None

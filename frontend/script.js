@@ -2,6 +2,8 @@
   "use strict";
 
   const TAMANHO_MINIMO_SENHA = 8;
+  const acessoAdministrativo =
+    new URLSearchParams(window.location.search).get("acesso") === "admin";
 
   const mensagensObrigatorias = {
     nomeCompleto: "Informe seu nome completo.",
@@ -97,7 +99,11 @@
       message = "Informe um CPF válido com 11 números.";
     } else if (field.name === "dataNascimento" && value > obterDataAtual()) {
       message = "A data de nascimento não pode estar no futuro.";
-    } else if (field.name === "senha" && !senhaForte(value)) {
+    } else if (
+      field.name === "senha" &&
+      form.dataset.tipoFormulario === "cadastro" &&
+      !senhaForte(value)
+    ) {
       message =
         "Use 8 ou mais caracteres, com maiúscula, minúscula, número e caractere especial.";
     } else if (field.name === "confirmarSenha") {
@@ -143,6 +149,26 @@
     };
   }
 
+  function configurarAcessoAdministrativo() {
+    if (!acessoAdministrativo) return;
+
+    document.title = "Acesso administrativo | FarmaSUS";
+    const titulo = document.getElementById("titulo-pagina");
+    const introducao = titulo?.nextElementSibling;
+    const formulario = document.getElementById("formulario-login");
+    const linkAlternativo = document.querySelector(".link-alternativo");
+
+    if (titulo) titulo.textContent = "Acesso administrativo";
+    if (introducao)
+      introducao.textContent = "Entre com as credenciais da sua conta de administrador.";
+    if (formulario?.querySelector("button[type='submit']"))
+      formulario.querySelector("button[type='submit']").textContent = "Entrar como administrador";
+    if (linkAlternativo) {
+      linkAlternativo.innerHTML =
+        'Este acesso é restrito a administradores cadastrados. <a href="index.html">Voltar ao login padrão</a>';
+    }
+  }
+
   function obterDadosCadastro(form) {
     return {
       credenciais: {
@@ -179,7 +205,11 @@
       try {
         data = await response.json();
       } catch (_) {
-        throw new Error("Erro de resposta do servidor (HTTP " + response.status + "). Verifique se o backend está rodando.");
+        throw new Error(
+          "Erro de resposta do servidor (HTTP " +
+            response.status +
+            "). Verifique se o backend está rodando.",
+        );
       }
 
       if (!response.ok) {
@@ -187,7 +217,9 @@
       }
       return data;
     } catch (err) {
-      if (err.message && err.message.includes("servidor")) {
+      // O acesso administrativo nunca pode cair em modo local: sem servidor,
+      // não há como confirmar o papel da conta de forma segura.
+      if (acessoAdministrativo || (err.message && err.message.includes("servidor"))) {
         throw err;
       }
       return {
@@ -229,7 +261,11 @@
       try {
         data = await response.json();
       } catch (_) {
-        throw new Error("Erro de resposta do servidor (HTTP " + response.status + "). Certifique-se de acessar via http://localhost:5000.");
+        throw new Error(
+          "Erro de resposta do servidor (HTTP " +
+            response.status +
+            "). Certifique-se de acessar via http://localhost:5000.",
+        );
       }
 
       if (!response.ok) {
@@ -264,13 +300,19 @@
           token: resultado.token || "",
         };
 
-        sessionStorage.setItem("farmaSUSUsuario", JSON.stringify(usuarioSessao));
-        localStorage.setItem("farmasus_dados_perfil", JSON.stringify({
-          nomeCompleto: usuarioSessao.name,
-          email: usuarioSessao.email,
-          cpf: usuarioSessao.cpf,
-          telefone: "",
-        }));
+        sessionStorage.setItem(
+          "farmaSUSUsuario",
+          JSON.stringify(usuarioSessao),
+        );
+        localStorage.setItem(
+          "farmasus_dados_perfil",
+          JSON.stringify({
+            nomeCompleto: usuarioSessao.name,
+            email: usuarioSessao.email,
+            cpf: usuarioSessao.cpf,
+            telefone: "",
+          }),
+        );
 
         mostrarMensagem(
           form,
@@ -290,6 +332,10 @@
       const creds = obterCredenciaisLogin(form);
       const resultado = await entrarComFirebase(creds);
 
+      if (acessoAdministrativo && resultado.role !== "admin") {
+        throw new Error("Esta conta não possui acesso administrativo.");
+      }
+
       const usuarioSessao = {
         email: resultado.email || creds.email,
         name: resultado.name || creds.email.split("@")[0],
@@ -303,33 +349,46 @@
       if (resultado.token) {
         localStorage.setItem("firebase_token", resultado.token);
       }
-        if (resultado.refreshToken) {
-          localStorage.setItem("firebase_refresh_token", resultado.refreshToken);
-        }
+      if (resultado.refreshToken) {
+        localStorage.setItem("firebase_refresh_token", resultado.refreshToken);
+      }
 
       sessionStorage.setItem("farmaSUSUsuario", JSON.stringify(usuarioSessao));
 
       if (resultado.name || resultado.cpf) {
-        localStorage.setItem("farmasus_dados_perfil", JSON.stringify({
-          nomeCompleto: usuarioSessao.name,
-          email: usuarioSessao.email,
-          cpf: usuarioSessao.cpf,
-          telefone: usuarioSessao.telefone || "",
-        }));
+        localStorage.setItem(
+          "farmasus_dados_perfil",
+          JSON.stringify({
+            nomeCompleto: usuarioSessao.name,
+            email: usuarioSessao.email,
+            cpf: usuarioSessao.cpf,
+            telefone: usuarioSessao.telefone || "",
+          }),
+        );
       }
 
       mostrarMensagem(
         form,
         "sucesso",
-        resultado.role === "pharmacist"
-          ? "Login validado com sucesso! Abrindo área do farmacêutico..."
-          : "Login validado com sucesso! Abrindo área de início...",
+        resultado.role === "admin"
+          ? "Login validado com sucesso! Abrindo área administrativa..."
+          : resultado.role === "pharmacist"
+            ? "Login validado com sucesso! Abrindo área do farmacêutico..."
+            : "Login validado com sucesso! Abrindo área de início...",
       );
       window.setTimeout(() => {
-        window.location.href = resultado.role === "pharmacist" ? "farmaceutico.html" : "inicio.html";
+        const destino =
+          { admin: "admin.html", pharmacist: "farmaceutico.html" }[
+            resultado.role
+          ] || "inicio.html";
+        window.location.href = destino;
       }, 900);
     } catch (erro) {
-      mostrarMensagem(form, "erro", erro.message || "E-mail ou senha incorretos.");
+      mostrarMensagem(
+        form,
+        "erro",
+        erro.message || "E-mail ou senha incorretos.",
+      );
     }
   }
 
@@ -410,6 +469,7 @@
     });
   }
 
+  configurarAcessoAdministrativo();
   configurarMascaraCpf();
   configurarLimiteNascimento();
   document

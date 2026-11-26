@@ -64,11 +64,16 @@ def main():
             password=password,
             display_name=name,
         )
-        print(f"✓ Usuário criado no Auth com UID: {user.uid}")
+        print(f"[OK] Usuário criado no Auth com UID: {user.uid}")
     except Exception as e:
         try:
             user = auth_cli.get_user_by_email(email)
-            print(f"! Usuário já existe no Auth. UID: {user.uid}")
+            user = auth_cli.update_user(
+                user.uid,
+                password=password,
+                display_name=name,
+            )
+            print(f"! Usuário já existia no Auth. Senha e nome atualizados. UID: {user.uid}")
         except Exception:
             print(f"Erro ao criar no Auth: {e}")
             return
@@ -85,7 +90,7 @@ def main():
             user_data["unitId"] = unit_id
 
         db_cli.collection("users").document(user.uid).set(user_data, merge=True)
-        print(f"✓ Perfil configurado no Firestore em users/{user.uid} com sucesso!")
+        print(f"[OK] Perfil configurado no Firestore em users/{user.uid} com sucesso!")
         print("\n===============================")
         print("USUÁRIO PRONTO PARA USO:")
         print(f"  UID:     {user.uid}")

@@ -34,7 +34,15 @@ def _sign_in_with_password(email, password):
             code = ""
         if code in {"EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_LOGIN_CREDENTIALS", "USER_DISABLED"}:
             raise ValueError("Usuário ou senha inválidos.") from error
-        raise RuntimeError("O Firebase recusou a autenticação.") from error
+        if code == "OPERATION_NOT_ALLOWED":
+            raise RuntimeError(
+                "O login por e-mail e senha está desativado no Firebase Authentication."
+            ) from error
+        if code == "API_KEY_INVALID" or "API key not valid" in code:
+            raise RuntimeError("A chave Web do Firebase Authentication é inválida.") from error
+        raise RuntimeError(
+            f"O Firebase recusou a autenticação ({code or 'código não informado'})."
+        ) from error
     except URLError as error:
         raise RuntimeError("Não foi possível conectar ao serviço de autenticação.") from error
 
@@ -117,6 +125,10 @@ def login():
             "mode": "firebase",
         }), 200
 
+    except ValueError as error:
+        return jsonify(error=str(error)), 401
+    except RuntimeError as error:
+        return jsonify(error=str(error)), 503
     except Exception as error:
         firebase_configured = bool(
             current_app.config.get("FIREBASE_PROJECT_ID")

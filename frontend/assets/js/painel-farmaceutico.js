@@ -13,6 +13,19 @@
     REPROVADO: "Reprovado",
   });
 
+  // A tela não é apenas escondida: exige sessão de farmacêutico. A API repete
+  // a mesma regra no servidor, que é a autoridade definitiva.
+  try {
+    const sessao = JSON.parse(sessionStorage.getItem("farmaSUSUsuario") || "null");
+    if (!sessao || sessao.role !== "pharmacist" || !localStorage.getItem("firebase_token")) {
+      window.location.replace("index.html");
+      return;
+    }
+  } catch (_) {
+    window.location.replace("index.html");
+    return;
+  }
+
   const STATUS_ORDEM = {
     [STATUS.PENDENTE]: 0,
     [STATUS.ANALISE]: 1,
@@ -503,39 +516,19 @@
   }
 
   function carregarEstado() {
-    if (tokenFirebase()) {
-      return {
-        version: STORAGE_VERSION,
-        profissional: PROFISSIONAL_ATUAL,
-        clientes: [],
-        laudos: [],
-        medicamentos: [],
-      };
-    }
-    try {
-      const salvo = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (
-        salvo &&
-        Array.isArray(salvo.laudos) &&
-        Array.isArray(salvo.medicamentos)
-      ) {
-        salvo.version = STORAGE_VERSION;
-        if (!Array.isArray(salvo.clientes)) salvo.clientes = clientesDosLaudos(salvo.laudos);
-        return salvo;
-      }
-    } catch (_) {
-      // Um estado inválido não deve impedir a abertura do painel.
-    }
-    return copiarDados(DADOS_INICIAIS);
+    // Não há modo de demonstração: esta tela sempre começa vazia e recebe
+    // apenas registros persistidos no Firebase pela API.
+    return {
+      version: STORAGE_VERSION,
+      profissional: "",
+      clientes: [],
+      laudos: [],
+      medicamentos: [],
+    };
   }
 
   function persistirEstado() {
-    if (tokenFirebase()) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
-    } catch (_) {
-      mostrarToast("Não foi possível salvar as alterações neste navegador.", "erro");
-    }
+    // As alterações são persistidas pela API, não no navegador.
   }
 
   function tokenFirebase() {
@@ -626,6 +619,10 @@
     document.querySelectorAll(".unidade-painel strong").forEach((alvo) => {
       alvo.textContent = unidade;
     });
+    const escopo = elemento("escopo-unidade");
+    if (escopo) {
+      escopo.textContent = `Dados compartilhados pela ${unidade}. Registros e estoque de outras unidades não ficam visíveis aqui.`;
+    }
   }
 
   async function executarNoBackend(caminho, metodo, corpo) {
@@ -1647,7 +1644,7 @@
       else link.removeAttribute("aria-current");
     });
     const restaurarDemonstracao = elemento("restaurar-demonstracao");
-    if (restaurarDemonstracao) restaurarDemonstracao.hidden = view === "visao-geral" || Boolean(tokenFirebase());
+    if (restaurarDemonstracao) restaurarDemonstracao.hidden = true;
     if (atualizarHash && window.location.hash !== `#${view}`) {
       window.history.replaceState(null, "", `#${encodeURIComponent(view)}`);
     }
@@ -1791,6 +1788,10 @@
   }
 
   async function iniciar() {
+    if (!tokenFirebase()) {
+      window.location.replace("index.html");
+      return;
+    }
     configurarEventos();
     renderizarTudo();
     exibirView(viewInicial(), false);
