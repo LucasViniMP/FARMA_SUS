@@ -2,26 +2,7 @@
   "use strict";
 
   const TAMANHO_MINIMO_SENHA = 8;
-  const ACESSOS_DEMONSTRACAO = Object.freeze({
-    patient: {
-      email: "usuario@farmasus.demo",
-      senha: "FarmaSUS#2026",
-      name: "Usuário Demonstração",
-      role: "patient",
-    },
-    pharmacist: {
-      email: "farmaceutico@farmasus.demo",
-      senha: "FarmaSUS#2026",
-      name: "Marina Costa",
-      role: "pharmacist",
-    },
-    admin: {
-      email: "admin@farmasus.demo",
-      senha: "FarmaSUS#2026",
-      name: "Administrador FarmaSUS",
-      role: "admin",
-    },
-  });
+  const contasDemo = window.FarmaSUSContasDemo;
 
   const mensagensObrigatorias = {
     nomeCompleto: "Informe seu nome completo.",
@@ -183,38 +164,26 @@
   }
 
   // Comunicação com o backend Firebase / Firestore
-  function exigirServidorFarmaSUS() {
-    if (window.location.protocol === "file:" || window.location.port === "5500") {
-      const porta = window.location.port || "arquivo local";
-      throw new Error(
-        "Abra o FarmaSUS pelo Flask em http://localhost:5000. " +
-        "Não use Live Server (porta " + porta + ") para login ou cadastro.",
-      );
-    }
-  }
-
-  async function entrarComFirebase(credenciais, perfil) {
-    const acessoDemo = Object.values(ACESSOS_DEMONSTRACAO).find(
-      (acesso) =>
-        acesso.email === credenciais.email && acesso.senha === credenciais.senha,
+  async function entrarComFirebase(credenciais, somenteDemo = false) {
+    const conta = await contasDemo.autenticar(
+      credenciais.email, credenciais.senha,
     );
-    if (acessoDemo) {
+    if (conta) return conta;
+
+    const emailDeTeste = Object.values(contasDemo.ACESSOS).some(
+      acesso => acesso.email === credenciais.email.toLowerCase(),
+    );
+    if (somenteDemo || emailDeTeste) {
+      throw new Error("A conta de teste está indisponível neste endereço. Confira o endereço usado no painel administrativo.");
+    }
+
+    if (window.location.protocol === "file:") {
       return {
-        modo: "demo",
-        email: acessoDemo.email,
-        name: acessoDemo.name,
-        role: acessoDemo.role,
+        modo: "local",
+        email: credenciais.email,
+        name: credenciais.email.split("@")[0],
       };
     }
-
-    if (perfil === "pharmacist" && window.FarmaSUSContasDemo) {
-      const conta = await window.FarmaSUSContasDemo.autenticarFarmaceutico(
-        credenciais.email, credenciais.senha,
-      );
-      if (conta) return conta;
-    }
-
-    exigirServidorFarmaSUS();
 
     let response;
     try {
@@ -246,7 +215,15 @@
       dataNascimento: dadosCadastro.perfil.dataNascimento,
     };
 
-    exigirServidorFarmaSUS();
+    if (window.location.protocol === "file:") {
+      return {
+        modo: "local",
+        email: payload.email,
+        name: payload.nomeCompleto,
+        cpf: payload.cpf,
+        dataNascimento: payload.dataNascimento,
+      };
+    }
 
     try {
       const response = await fetch("/api/auth/register", {
@@ -269,6 +246,7 @@
       if (!response.ok) {
         throw new Error(data.error || "Erro ao realizar cadastro.");
       }
+      if (data.mode === "local") await contasDemo.cadastrar(payload);
       return data;
     } catch (err) {
       if (err.message && !err.message.includes("Failed to fetch")) {
@@ -284,7 +262,7 @@
     }
   }
 
-  async function processarFormularioValido(form) {
+  async function processarFormularioValido(form, somenteDemo = false) {
     if (form.dataset.tipoFormulario === "cadastro") {
       try {
         const dadosCad = obterDadosCadastro(form);
@@ -331,9 +309,12 @@
     limparMensagem(form);
     try {
       const creds = obterCredenciaisLogin(form);
-      const resultado = await entrarComFirebase(creds, form.dataset.perfilLogin);
+      const resultado = await entrarComFirebase(creds, somenteDemo);
       const role = resultado.role || "patient";
       if (role !== form.dataset.perfilLogin) {
+        if (resultado.modo === "demo" && form.dataset.perfilLogin === "pharmacist" && role === "patient") {
+          throw new Error("Esta conta tem acesso de usuário. Para entrar como farmacêutico, promova a conta no painel administrativo.");
+        }
         throw new Error("Esta conta pertence a outro perfil. Entre pela tela de login do seu perfil.");
       }
 
@@ -385,11 +366,7 @@
       }, 900);
     } catch (erro) {
       delete form.dataset.autenticando;
-      mostrarMensagem(
-        form,
-        "erro",
-        erro.message || "E-mail ou senha incorretos.",
-      );
+      mostrarMensagem(form, "erro", erro.message || "E-mail ou senha incorretos.");
     }
   }
 
@@ -478,13 +455,13 @@
 
     button.addEventListener("click", async () => {
       if (form.dataset.autenticando) return;
-      const acesso = ACESSOS_DEMONSTRACAO[form.dataset.perfilLogin];
+      const acesso = contasDemo.ACESSOS[form.dataset.perfilLogin];
 
       form.elements.email.value = acesso.email;
-      form.elements.senha.value = acesso.senha;
+      form.elements.senha.value = contasDemo.SENHA_DEMO;
       limparErroCampo(form.elements.email);
       limparErroCampo(form.elements.senha);
-      await processarFormularioValido(form);
+      await processarFormularioValido(form, true);
     });
   }
 

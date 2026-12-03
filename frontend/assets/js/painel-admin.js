@@ -10,6 +10,7 @@
   const token = () => localStorage.getItem("firebase_token") || "";
   const INTERVALO_ATUALIZACAO_MS = 5000;
   const contasDemo = window.FarmaSUSContasDemo;
+  const demoFarmacia = window.FarmaSUSDemoFarmacia;
   let modoDemonstracao = false;
 
   // A conta de demonstração só manipula dados locais. Contas reais continuam
@@ -50,7 +51,7 @@
   /* ============ 2. CAMADA DE DADOS ============
    * NÍVEIS DE ACESSO (do menor para o maior privilégio):
    *   patient    -> padrão; todo cadastro novo (cadastro.html) nasce assim
-   *   pharmacist -> criado pelo administrador com conta real no Firebase
+   *   pharmacist -> concedido a uma conta existente pelo administrador
    *   admin      -> criado fora da tela (python create_user.py ... admin)
    * Quem define o papel é sempre o servidor; o navegador nunca envia "role".
    *
@@ -59,14 +60,10 @@
    *   GET   /api/admin/units             -> { units: [{ id, name }] }
    *   GET   /api/admin/pharmacists       -> { pharmacists: [{ id, name, cpf, email,
    *                                          crf, unitId, unitName, active }] }
-   *   POST  /api/admin/pharmacists       -> body: { userId, crf, unitId }
-   *          Servidor: confirma que userId existe e hoje é "patient"; grava em
-   *          users/<userId> role="pharmacist", active=true, crf, unitId, unitName
-   *          (e quem concedeu + data). Resposta: { pharmacist }.
-   *          Erros: 404 usuário não existe · 409 já é farmacêutico/admin · 422 dados.
-   *   PATCH /api/admin/pharmacists/<id>  -> body: { crf?, unitId?, active? }
-   *          Aceitar só esses 3 campos e só se o alvo já for farmacêutico.
-   *          Nome, CPF e e-mail pertencem ao perfil do próprio usuário.
+   *   GET   /api/admin/pharmacist-candidates -> contas elegíveis para promoção
+   *   POST  /api/admin/pharmacists       -> { userId, crf, unitId ou unitName }
+   *   PATCH /api/admin/pharmacists/<id>  -> edita CRF e unidade
+   *          { active: false } retira o acesso profissional da conta.
    *   GET   /api/admin/users             -> { users: [{ id, name, cpf, email,
    *                                          unitName, examStatus, medStatus,
    *                                          medicine }] }  (apenas role "patient")
@@ -97,117 +94,163 @@
     }
   }
 
-  const DADOS_ADMIN_DEMO = {
-    resumo: {
-      patients: 4,
-      reportsMonth: 7,
-      notifications: 12,
-      activePharmacists: 2,
-      awaitingMedicine: 2,
-      weeks: [2, 4, 3, 6, 5],
-      exams: { approved: 2, under_review: 1, denied: 1 },
-      medicines: { withdrawn: 1, available: 2, out: 1 },
-    },
-    farmaceuticos: [
-      { id: "demo-ph-1", name: "Marina Costa", cpf: "318.542.760-09", email: "marina.costa@farmasus.demo", crf: "CRF-PA 7842", unitId: "centro", unitName: "Farmácia Municipal Centro", active: true },
-      { id: "demo-ph-2", name: "Carlos Almeida", cpf: "706.193.240-60", email: "carlos.almeida@farmasus.demo", crf: "CRF-PA 6159", unitId: "sul", unitName: "Unidade de Saúde Sul", active: true },
-    ],
-    usuarios: [
-      { id: "demo-u-1", name: "Ana Paula Ribeiro", cpf: "482.731.690-17", email: "ana.ribeiro@farmasus.demo", unitName: "Farmácia Municipal Centro", examStatus: "approved", medStatus: "available", medicine: "Losartana 50 mg" },
-      { id: "demo-u-2", name: "João Victor Santos", cpf: "159.684.320-20", email: "joao.santos@farmasus.demo", unitName: "Unidade de Saúde Sul", examStatus: "under_review", medStatus: "out", medicine: "Insulina NPH" },
-      { id: "demo-u-3", name: "Beatriz Lima", cpf: "905.247.130-79", email: "beatriz.lima@farmasus.demo", unitName: "Farmácia Municipal Centro", examStatus: "approved", medStatus: "withdrawn", medicine: "Metformina 850 mg" },
-      { id: "demo-u-4", name: "Paulo Souza", cpf: "274.830.610-01", email: "paulo.souza@farmasus.demo", unitName: "Unidade de Saúde Sul", examStatus: "denied", medStatus: "available", medicine: "Sinvastatina 20 mg" },
-    ],
-    estoque: [
-      { id: "demo-med-1", medicine: "Losartana 50 mg", unitName: "Farmácia Municipal Centro", quantity: 86, minimum: 30 },
-      { id: "demo-med-2", medicine: "Insulina NPH", unitName: "Unidade de Saúde Sul", quantity: 8, minimum: 20 },
-      { id: "demo-med-3", medicine: "Metformina 850 mg", unitName: "Farmácia Municipal Centro", quantity: 140, minimum: 45 },
-      { id: "demo-med-4", medicine: "Sinvastatina 20 mg", unitName: "Unidade de Saúde Sul", quantity: 0, minimum: 25 },
-    ],
-    unidades: [
-      { id: "centro", name: "Farmácia Municipal Centro" },
-      { id: "sul", name: "Unidade de Saúde Sul" },
-    ],
-  };
-
-  function copiar(valor) {
-    return JSON.parse(JSON.stringify(valor));
-  }
-
-  function carregarDemo() {
-    const salvo = contasDemo.carregarPainel();
-    if (salvo?.farmaceuticos && salvo?.usuarios && salvo?.estoque) return salvo;
-    return copiar(DADOS_ADMIN_DEMO);
-  }
-
-  function perfilFarmaceuticoDemo({ credencial, ...perfil }) {
+  function perfilFarmaceuticoDemo({ credencial, dataNascimento, ...perfil }) {
     return perfil;
   }
 
-  function persistirDemo(demo) {
-    localStorage.setItem(contasDemo.CHAVE_PAINEL, JSON.stringify(demo));
+  function unidadeDemo(demo, dados) {
+    let unidade = demo.unidades.find(u => u.id === dados.unitId || norm(u.name) === norm(dados.unitName));
+    if (!unidade) {
+      if (!dados.unitName) throw new Error("Unidade não encontrada.");
+      unidade = { id: crypto.randomUUID(), name: dados.unitName };
+      demo.unidades.push(unidade);
+    }
+    return { unitId: unidade.id, unitName: unidade.name };
   }
 
-  async function httpDemonstracao(metodo, caminho, corpo) {
-    const credencial = corpo?.password ? await contasDemo.gerarCredencial(corpo.password) : null;
-    const demo = carregarDemo();
-    if (metodo === "GET" && caminho === "/summary") {
-      demo.resumo.patients = demo.usuarios.length;
-      demo.resumo.activePharmacists = demo.farmaceuticos.filter((item) => item.active).length;
-      return copiar(demo.resumo);
+  const { STATUS } = demoFarmacia;
+  const STATUS_RELATORIO = {
+    [STATUS.PENDENTE]: "under_review",
+    [STATUS.ANALISE]: "under_review",
+    [STATUS.APROVADO]: "approved",
+    [STATUS.VINCULADO]: "approved",
+    [STATUS.LIBERADO]: "approved",
+    [STATUS.REPROVADO]: "denied",
+  };
+
+  function relatorioDemo(farmacia, { farmaceuticos, usuarios: contas }) {
+    const agora = new Date();
+    const inicioMes = Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1);
+    const inicioSemana = Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(),
+      agora.getUTCDate() - (agora.getUTCDay() + 6) % 7);
+    const duracaoSemana = 7 * 24 * 60 * 60 * 1000;
+    const weeks = Array(7).fill(0);
+    const exams = { approved: 0, under_review: 0, denied: 0 };
+    const medicines = { withdrawn: 0, available: 0, out: 0 };
+    const pacientes = new Map(farmacia.clientes.map(p => [p.id, p]));
+    const ultimos = new Map();
+    const estoquePorId = new Map(farmacia.medicamentos.map(m => [m.id, m]));
+    const disponivel = m => Boolean(m && Number(m.quantidade) > 0 && m.disponivel !== false);
+    const nomesDisponiveis = new Set(farmacia.medicamentos.filter(disponivel).map(m => norm(m.nome)));
+    let reportsMonth = 0;
+
+    for (const laudo of farmacia.laudos) {
+      const status = STATUS_RELATORIO[laudo.status];
+      if (status) exams[status]++;
+      const envio = Date.parse(laudo.envio);
+      if (envio >= inicioMes && envio <= agora.getTime()) reportsMonth++;
+      const analise = Date.parse(laudo.aprovadoEm || laudo.reprovadoEm);
+      const semana = 6 + Math.floor((analise - inicioSemana) / duracaoSemana);
+      if (semana >= 0 && semana < weeks.length && analise <= agora.getTime()) weeks[semana]++;
+
+      const paciente = laudo.paciente;
+      if (!paciente?.id) continue;
+      if (!pacientes.has(paciente.id)) pacientes.set(paciente.id, paciente);
+      const anterior = ultimos.get(paciente.id);
+      if (!anterior || (envio || 0) > (Date.parse(anterior.envio) || 0)) {
+        ultimos.set(paciente.id, laudo);
+      }
+    }
+
+    let awaitingMedicine = 0;
+    for (const conta of contas) {
+      pacientes.set(conta.id, { nome: conta.name, email: conta.email, cpf: conta.cpf });
+    }
+    const profissionais = new Set(farmaceuticos.map(f => f.id));
+    for (const id of profissionais) pacientes.delete(id);
+    const usuarios = Array.from(pacientes, ([id, paciente]) => {
+      const laudo = ultimos.get(id);
+      const examStatus = STATUS_RELATORIO[laudo?.status] || null;
+      const lote = laudo?.vinculo?.medicamentoId;
+      const medicine = laudo?.vinculo?.nome || laudo?.medicamento || "";
+      let medStatus = null;
+      if (laudo?.status === STATUS.LIBERADO) {
+        medStatus = "withdrawn";
+      } else if (examStatus === "approved") {
+        const emEstoque = lote ? disponivel(estoquePorId.get(lote)) : nomesDisponiveis.has(norm(medicine));
+        medStatus = emEstoque ? "available" : "out";
+        awaitingMedicine++;
+      }
+      if (medStatus) medicines[medStatus]++;
+      return {
+        id, name: paciente.nome || "Paciente", cpf: paciente.cpf || "",
+        email: paciente.email || "", unitName: farmacia.unidade,
+        examStatus, medStatus, medicine,
+      };
+    });
+
+    return {
+      usuarios,
+      resumo: {
+        patients: usuarios.length, reportsMonth, awaitingMedicine, weeks, exams, medicines,
+        activePharmacists: farmaceuticos.filter(item => item.active).length,
+      },
+    };
+  }
+
+  function estoqueDemo(item, unitName) {
+    return {
+      id: item.id, medicine: item.nome, unitName,
+      quantity: Number(item.quantidade) || 0,
+      minimum: Number(item.minimum ?? 5) || 0,
+    };
+  }
+
+  function httpDemonstracao(metodo, caminho, corpo) {
+    const demo = contasDemo.carregarPainel();
+    if (metodo === "GET" && (caminho === "/summary" || caminho === "/users")) {
+      const relatorio = relatorioDemo(demoFarmacia.carregarEstado(), demo);
+      return caminho === "/summary" ? relatorio.resumo : { users: relatorio.usuarios };
     }
     if (metodo === "GET" && caminho === "/pharmacists") {
-      return { pharmacists: demo.farmaceuticos.map(perfilFarmaceuticoDemo) };
+      return { pharmacists: demo.farmaceuticos.filter(f => f.active === true).map(perfilFarmaceuticoDemo) };
     }
-    if (metodo === "GET" && caminho === "/users") return { users: copiar(demo.usuarios) };
-    if (metodo === "GET" && caminho === "/stock") return { stock: copiar(demo.estoque) };
-    if (metodo === "GET" && caminho === "/units") return { units: copiar(demo.unidades) };
-
-    if (metodo === "POST" && caminho === "/pharmacists/accounts") {
-      const email = corpo.email.toLowerCase();
-      const reservados = ["farmaceutico@farmasus.demo", "admin@farmasus.demo", "usuario@farmasus.demo"];
-      if (reservados.includes(email) || demo.farmaceuticos.some(f => f.email?.toLowerCase() === email)) {
-        throw new Error("Este e-mail já está cadastrado.");
-      }
-      const unidadeExistente = demo.unidades.find((item) => item.name === corpo.unitName);
-      const unidade = unidadeExistente || { id: `demo-unit-${Date.now()}`, name: corpo.unitName };
-      if (!unidadeExistente) demo.unidades.push(unidade);
-      const farmacêutico = {
-        id: `demo-ph-${Date.now()}`,
-        name: corpo.name,
-        cpf: corpo.cpf,
-        email,
-        crf: corpo.crf,
-        unitId: unidade.id,
-        unitName: unidade.name,
-        active: true,
-        credencial,
-      };
-      demo.farmaceuticos.push(farmacêutico);
-      persistirDemo(demo);
-      return { pharmacist: perfilFarmaceuticoDemo(farmacêutico) };
+    if (metodo === "GET" && caminho === "/pharmacist-candidates") {
+      return { users: demo.usuarios.map(({ id, name, email, cpf }) => ({ id, name, email, cpf })) };
     }
+    if (metodo === "GET" && caminho === "/stock") {
+      const farmacia = demoFarmacia.carregarEstado();
+      return { stock: farmacia.medicamentos.map(item => estoqueDemo(item, farmacia.unidade)) };
+    }
+    if (metodo === "GET" && caminho === "/units") return { units: demo.unidades };
 
     const idFarmaceutico = caminho.match(/^\/pharmacists\/(.+)$/)?.[1];
-    if (metodo === "PATCH" && idFarmaceutico) {
-      const farmacêutico = demo.farmaceuticos.find((item) => item.id === decodeURIComponent(idFarmaceutico));
-      if (!farmacêutico) throw new Error("Farmacêutico não encontrado.");
-      if (typeof corpo.active === "boolean") farmacêutico.active = corpo.active;
-      if (corpo.crf) farmacêutico.crf = corpo.crf;
-      if (corpo.unitName) farmacêutico.unitName = corpo.unitName;
-      if (credencial) farmacêutico.credencial = credencial;
-      persistirDemo(demo);
+    if (metodo === "POST" && caminho === "/pharmacists") {
+      const indice = demo.usuarios.findIndex(item => item.id === corpo.userId);
+      if (indice === -1) throw new Error("Esta conta não está disponível para promoção.");
+      const [usuario] = demo.usuarios.splice(indice, 1);
+      const farmacêutico = { ...usuario, active: true, crf: corpo.crf, ...unidadeDemo(demo, corpo) };
+      demo.farmaceuticos.push(farmacêutico);
+      contasDemo.salvarPainel(demo);
       return { pharmacist: perfilFarmaceuticoDemo(farmacêutico) };
+    }
+
+    if (metodo === "PATCH" && idFarmaceutico) {
+      const indice = demo.farmaceuticos.findIndex(item => item.id === decodeURIComponent(idFarmaceutico) && item.active);
+      if (indice === -1) throw new Error("Farmacêutico ativo não encontrado.");
+      if (corpo.active === false) {
+        const [{ active, crf, unitId, unitName, ...usuario }] = demo.farmaceuticos.splice(indice, 1);
+        demo.usuarios.push(usuario);
+        contasDemo.salvarPainel(demo);
+        return {};
+      }
+      const profissional = demo.farmaceuticos[indice];
+      Object.assign(profissional, { crf: corpo.crf, ...unidadeDemo(demo, corpo) });
+      contasDemo.salvarPainel(demo);
+      return { pharmacist: perfilFarmaceuticoDemo(profissional) };
     }
 
     const idEstoque = caminho.match(/^\/stock\/(.+)$/)?.[1];
     if (metodo === "PATCH" && idEstoque) {
-      const medicamento = demo.estoque.find((item) => item.id === decodeURIComponent(idEstoque));
+      const farmacia = demoFarmacia.carregarEstado();
+      const medicamento = farmacia.medicamentos.find((item) => item.id === decodeURIComponent(idEstoque));
       if (!medicamento) throw new Error("Medicamento não encontrado.");
-      medicamento.quantity = corpo.quantity;
+      const estavaSemEstoque = Number(medicamento.quantidade) <= 0;
+      medicamento.quantidade = corpo.quantity;
+      medicamento.disponivel = corpo.quantity > 0 && (medicamento.disponivel !== false || estavaSemEstoque);
       medicamento.minimum = corpo.minimum;
-      persistirDemo(demo);
-      return { stock: copiar(medicamento) };
+      demoFarmacia.salvarEstado(farmacia);
+      return { stock: estoqueDemo(medicamento, farmacia.unidade) };
     }
 
     throw new Error("Ação indisponível na demonstração.");
@@ -248,20 +291,15 @@
     listarUnidades: async () => (await http("GET", "/units")).units,
     listarUsuarios: async () => (await http("GET", "/users")).users,
     listarEstoque: async () => (await http("GET", "/stock")).stock,
-    criarContaFarmaceutico: async (dados) =>
-      http("POST", "/pharmacists/accounts", dados),
-    // Sem id: concede acesso de farmacêutico a um paciente ({ userId, crf, unitId }).
-    // Com id: ajusta crf/unidade de quem já é farmacêutico ({ crf, unitId }).
+    listarCandidatos: async () => (await http("GET", "/pharmacist-candidates")).users,
     salvarFarmaceutico: async (dados, id) => {
       return http(
         id ? "PATCH" : "POST",
-        "/pharmacists" + (id ? "/" + id : ""),
+        "/pharmacists" + (id ? "/" + encodeURIComponent(id) : ""),
         dados,
       );
     },
-    alternarFarmaceutico: async (id, ativo) => {
-      return http("PATCH", "/pharmacists/" + id, { active: ativo });
-    },
+    desativarFarmaceutico: async (id) => http("PATCH", "/pharmacists/" + encodeURIComponent(id), { active: false }),
     ajustarEstoque: async (id, dados) => {
       return http("PATCH", "/stock/" + id, dados);
     },
@@ -328,6 +366,7 @@
     `<article class="cartao-indicador"><div><span class="valor-indicador">${num(valor)}</span><span class="rotulo-indicador">${rotulo}</span></div></article>`;
   const vazio = (cols) =>
     `<tr><td colspan="${cols}"><div class="estado-vazio"><strong>Nada encontrado</strong><span>Ajuste a busca ou o filtro.</span></div></td></tr>`;
+  const medicamentosRelatorio = () => estado.usuarios.filter(u => MED[u.medStatus]);
 
   function renderPainel() {
     const r = estado.resumo,
@@ -336,7 +375,7 @@
     $("indicadores").innerHTML =
       indicador(r.patients, "Pacientes cadastrados") +
       indicador(r.reportsMonth, "Laudos este mês") +
-      indicador(r.notifications, "Notificações enviadas") +
+      indicador((r.exams || {}).approved, "Laudos aprovados") +
       indicador(r.activePharmacists, "Farmacêuticos ativos");
     $("grafico").innerHTML = semanas
       .map(
@@ -346,21 +385,30 @@
       .join("");
     $("indicadores-usuarios").innerHTML =
       indicador(r.patients, "Total de usuários") +
-      indicador((r.exams || {}).approved, "Com laudo aprovado") +
+      indicador(estado.usuarios.filter(u => u.examStatus === "approved").length, "Com último laudo aprovado") +
       indicador(r.awaitingMedicine, "Aguardando medicamento");
   }
   function renderFarmaceuticos() {
     const q = norm($("busca-farmaceuticos").value);
     const itens = estado.farmaceuticos.filter((f) =>
-      norm(f.name + f.cpf + f.email + f.unitName + f.crf).includes(q),
+      f.active === true && norm(f.name + f.cpf + f.email + f.unitName + f.crf).includes(q),
     );
     $("lista-farmaceuticos").innerHTML =
       itens
         .map(
           (f) =>
-            `<tr><td><div class="celula-principal"><strong>${esc(f.name)}</strong><span>${esc(f.crf || "Sem CRF")}</span></div></td><td>${esc(f.cpf)}</td><td>${esc(f.unitName)}</td><td><span class="status ${f.active ? "aprovado" : "desativado"}">${f.active ? "Ativo" : "Desativado"}</span></td><td><div class="acoes-linha"><button class="acao-tabela acao-secundaria" data-editar="${esc(f.id)}" type="button">Editar</button><button class="acao-tabela acao-secundaria${f.active ? " acao-desativar" : ""}" data-alternar="${esc(f.id)}" type="button">${f.active ? "Desativar" : "Reativar"}</button></div></td></tr>`,
+            `<tr class="linha-equipe" role="row">
+              <td role="cell"><div class="celula-principal"><strong>${esc(f.name)}</strong><span>${esc(f.crf || "Sem CRF")}</span></div></td>
+              <td role="cell"><span class="rotulo-celula-equipe" aria-hidden="true">CPF</span>${esc(f.cpf || "—")}</td>
+              <td role="cell"><span class="rotulo-celula-equipe" aria-hidden="true">Unidade</span>${esc(f.unitName || "—")}</td>
+              <td role="cell"><span class="status aprovado">Ativo</span></td>
+              <td role="cell"><div class="acoes-linha">
+                <button class="acao-tabela acao-secundaria" data-editar="${esc(f.id)}" type="button">Editar</button>
+                <button class="acao-tabela acao-secundaria acao-desativar" data-desativar="${esc(f.id)}" type="button">Desativar</button>
+              </div></td>
+            </tr>`,
         )
-        .join("") || vazio(5);
+        .join("") || `<tr role="row"><td role="cell" colspan="5"><div class="estado-vazio"><strong>${q ? "Nenhum farmacêutico encontrado" : "Nenhum farmacêutico ativo"}</strong></div></td></tr>`;
   }
   function renderUsuarios() {
     const q = norm($("busca-usuarios").value);
@@ -409,7 +457,7 @@
     $("barras-relatorio").innerHTML =
       bloco("Laudos por status", [
         ["Aprovados", e.approved, "ok"],
-        ["Em análise", e.under_review, "alerta"],
+        ["Pendentes ou em análise", e.under_review, "alerta"],
         ["Reprovados", e.denied, "erro"],
       ]) +
       bloco("Medicamentos por status", [
@@ -418,10 +466,10 @@
         ["Em falta", m.out, "erro"],
       ]);
     $("lista-relatorio").innerHTML =
-      estado.usuarios
+      medicamentosRelatorio()
         .map(
           (u) =>
-            `<tr><td><div class="celula-principal"><strong>${esc(u.medicine)}</strong></div></td><td>${esc(u.name)}</td><td>${MED[u.medStatus] ? selo(MED[u.medStatus]) : "—"}</td></tr>`,
+            `<tr><td><div class="celula-principal"><strong>${esc(u.medicine || "—")}</strong></div></td><td>${esc(u.name)}</td><td>${selo(MED[u.medStatus])}</td></tr>`,
         )
         .join("") || vazio(3);
   }
@@ -433,34 +481,36 @@
     renderRelatorios();
   };
 
-  let atualizacaoEmAndamento = false;
+  let carregamento = null;
 
-  async function carregar() {
-    if (atualizacaoEmAndamento) return;
-    atualizacaoEmAndamento = true;
+  async function carregar(aposAlteracao = false) {
+    if (carregamento) {
+      if (!aposAlteracao) return carregamento;
+      await carregamento;
+    }
+
+    const pedido = (async () => {
+      try {
+        const [resumo, farmaceuticos, usuarios, estoque, unidades] =
+          await Promise.all([
+            api.resumo(),
+            api.listarFarmaceuticos(),
+            api.listarUsuarios(),
+            api.listarEstoque(),
+            api.listarUnidades(),
+          ]);
+        Object.assign(estado, { resumo, farmaceuticos, usuarios, estoque, unidades });
+        renderTudo();
+      } catch (erro) {
+        if (erro.status === 403) return location.replace(PAGINA_LOGIN);
+        toast(erro.message, "erro");
+      }
+    })();
+    carregamento = pedido;
     try {
-      const [resumo, farmaceuticos, usuarios, estoque, unidades] =
-        await Promise.all([
-          api.resumo(),
-          api.listarFarmaceuticos(),
-          api.listarUsuarios(),
-          api.listarEstoque(),
-          api.listarUnidades(),
-        ]);
-      Object.assign(estado, {
-        resumo,
-        farmaceuticos,
-        usuarios,
-        estoque,
-        unidades,
-      });
-      renderTudo();
-    } catch (erro) {
-      // 403 = logado, mas sem papel de administrador.
-      if (erro.status === 403) return location.replace(PAGINA_LOGIN);
-      toast(erro.message, "erro");
+      await pedido;
     } finally {
-      atualizacaoEmAndamento = false;
+      if (carregamento === pedido) carregamento = null;
     }
   }
 
@@ -468,109 +518,123 @@
   let editandoId = null,
     estoqueId = null;
 
-  function abrirFarmaceutico(f) {
-    editandoId = f ? f.id : null;
+  let candidatos = [];
+  let aberturaFormulario = 0;
+
+  function renderCandidatos() {
+    const busca = norm($("fm-busca-usuario").value.trim());
+    const cpf = /^[\d.-]+$/.test(busca) ? busca.replace(/\D/g, "") : "";
+    const lista = $("fm-usuario");
+    const selecionado = lista.value;
+    const resultados = candidatos.filter(u =>
+      norm([u.name, u.email, u.cpf].join(" ")).includes(busca) ||
+      (cpf && String(u.cpf || "").replace(/\D/g, "").includes(cpf)),
+    );
+    resultados.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    lista.replaceChildren(...resultados.map(u =>
+      new Option([u.name, u.email, u.cpf].filter(Boolean).join(" · "), u.id),
+    ));
+    if (!resultados.length) {
+      const opcao = new Option(busca ? "Nenhum usuário encontrado" : "Nenhum usuário disponível");
+      opcao.disabled = true;
+      lista.append(opcao);
+    }
+    lista.value = selecionado;
+  }
+
+  async function abrirFarmaceutico(f) {
+    const abertura = ++aberturaFormulario;
+    editandoId = f?.id || null;
     const form = $("form-farmaceutico");
+    const modal = $("modal-farmaceutico");
+    const salvar = $("salvar-farmaceutico");
     form.reset();
     $("erro-farmaceutico").textContent = "";
-    $("titulo-farmaceutico").textContent = f
-      ? "Editar farmacêutico"
-      : "Cadastrar farmacêutico";
-    $("salvar-farmaceutico").textContent = f
-      ? "Salvar alterações"
-      : "Criar conta e acesso";
-    // Edição altera apenas CRF e unidade. Cadastro cria Auth + Firestore.
-    $("fm-name").readOnly = Boolean(f);
-    $("fm-cpf").readOnly = Boolean(f);
-    $("fm-email").readOnly = Boolean(f);
-    $("bloco-senha-farmaceutico").hidden = Boolean(f) && !modoDemonstracao;
-    $("fm-password-label").textContent = f ? "Nova senha de teste (opcional)" : "Senha inicial *";
-    $("bloco-perfil-acesso").hidden = Boolean(f);
-    $("fm-password").required = !f;
-    if (f) {
-      $("fm-name").value = f.name || "";
-      $("fm-cpf").value = f.cpf || "";
-      $("fm-email").value = f.email || "";
-      form.elements.crf.value = f.crf || "";
-      form.elements.unitName.value = f.unitName || "";
-      $("fm-nivel").textContent = modoDemonstracao
-        ? "Defina uma nova senha de teste se o cadastro foi feito sem acesso ao login."
-        : "Este profissional já possui acesso à tela do farmacêutico.";
-    } else {
-      $("fm-nivel").textContent = modoDemonstracao
-        ? "A conta de teste poderá entrar com este e-mail e senha neste navegador e endereço."
-        : "A conta será criada no Firebase e terá acesso à tela do farmacêutico.";
-      if (estado.unidades.length === 1)
-        form.elements.unitName.value = estado.unidades[0].name;
+    $("bloco-usuario-farmaceutico").hidden = Boolean(f);
+    $("titulo-farmaceutico").textContent = f ? "Editar farmacêutico" : "Promover usuário a farmacêutico";
+    $("fm-nivel").textContent = f ? f.name : "O profissional usará o e-mail e a senha que já tem.";
+    salvar.textContent = f ? "Salvar alterações" : "Promover usuário";
+    salvar.disabled = !f;
+    form.elements.crf.value = f?.crf || "";
+    form.elements.unitName.value = f?.unitName || (estado.unidades.length === 1 ? estado.unidades[0].name : "");
+    $("fm-unidades").replaceChildren(...estado.unidades.map(u => new Option(u.name)));
+    candidatos = [];
+    const carregando = new Option("Carregando usuários…");
+    carregando.disabled = true;
+    $("fm-usuario").replaceChildren(carregando);
+    modal.showModal();
+    (f ? form.elements.crf : $("fm-busca-usuario")).focus();
+    if (f) return;
+
+    try {
+      const usuarios = await api.listarCandidatos();
+      if (abertura !== aberturaFormulario || !modal.open) return;
+      candidatos = usuarios;
+      renderCandidatos();
+      salvar.disabled = !candidatos.length;
+    } catch (erro) {
+      if (abertura !== aberturaFormulario || !modal.open) return;
+      renderCandidatos();
+      $("erro-farmaceutico").textContent = erro.message;
     }
-    $("modal-farmaceutico").showModal();
-    (f ? form.elements.crf : form.elements.name).focus();
   }
   async function enviarFarmaceutico(evento) {
     evento.preventDefault();
     const form = evento.target;
-    const dados = {
-      crf: form.elements.crf.value.trim(),
-      unitName: form.elements.unitName.value.trim(),
-    };
-    if (!editandoId) {
-      dados.name = form.elements.name.value.trim();
-      dados.cpf = form.elements.cpf.value.trim();
-      dados.email = form.elements.email.value.trim();
-      dados.accessRole = form.elements.accessRole.value;
-    }
-    const senha = form.elements.password.value;
-    if (!editandoId || (modoDemonstracao && senha)) dados.password = senha;
-    const erro =
-      !editandoId && !dados.name
-        ? "Informe o nome completo."
-        : !editandoId && !/^\S+@\S+\.\S+$/.test(dados.email)
-          ? "Informe um e-mail válido."
-          : dados.password !== undefined && dados.password.length < 8
-            ? "A senha deve ter pelo menos 8 caracteres."
-            : !editandoId && dados.accessRole !== "pharmacist"
-              ? "Selecione o perfil de farmacêutico."
-        : !CRF_VALIDO.test(dados.crf)
-          ? 'Informe o CRF no formato "CRF-PA 0000".'
-          : !dados.unitName
-            ? "Informe a unidade."
-            : "";
+    const id = editandoId;
+    const unidade = form.elements.unitName.value.trim();
+    const unidadeExistente = estado.unidades.find(item => norm(item.name) === norm(unidade));
+    const dados = { crf: form.elements.crf.value.trim() };
+    if (unidadeExistente) dados.unitId = unidadeExistente.id;
+    else dados.unitName = unidade;
+    if (!id) dados.userId = form.elements.userId.value;
+    const erro = !id && !dados.userId
+      ? "Selecione um usuário cadastrado."
+      : !CRF_VALIDO.test(dados.crf)
+        ? 'Informe o CRF no formato "CRF-PA 0000".'
+        : !unidade
+          ? "Informe a unidade."
+          : "";
     $("erro-farmaceutico").textContent = erro;
     if (erro) return;
-    const botao = form.querySelector("[type=submit]");
+
+    const botao = $("salvar-farmaceutico");
+    if (botao.disabled) return;
     botao.disabled = true;
     try {
-      const eraEdicao = Boolean(editandoId);
-      await (eraEdicao
-        ? api.salvarFarmaceutico(dados, editandoId)
-        : api.criarContaFarmaceutico(dados));
+      const resultado = await api.salvarFarmaceutico(dados, id);
       $("modal-farmaceutico").close();
-      await carregar();
-      toast(
-        eraEdicao
-          ? "Farmacêutico atualizado."
-          : dados.name + " recebeu a conta de farmacêutico.",
-      );
+      await carregar(true);
+      toast(id ? "Farmacêutico atualizado." : resultado.pharmacist.name + " recebeu acesso de farmacêutico.");
     } catch (e) {
       $("erro-farmaceutico").textContent = e.message;
+    } finally {
+      botao.disabled = false;
     }
-    botao.disabled = false;
   }
   let desativarId = null;
   function pedirConfirmacao(f) {
     desativarId = f.id;
     $("texto-confirmar").textContent =
-      f.name +
-      " perderá o acesso ao sistema. Você poderá reativar o cadastro depois.";
+      f.name + " sairá da equipe e voltará a ter acesso como usuário. Para retornar à equipe, será preciso promover a conta novamente.";
     $("modal-confirmar").showModal();
   }
-  async function alternar(f) {
+  async function desativar(f) {
+    const botao = $("confirmar-desativar");
+    if (botao.disabled) return;
+    botao.disabled = true;
     try {
-      await api.alternarFarmaceutico(f.id, !f.active);
-      toast(f.name + (f.active ? " desativado." : " reativado."));
-      await carregar();
+      await api.desativarFarmaceutico(f.id);
+      estado.farmaceuticos = estado.farmaceuticos.filter(item => item.id !== f.id);
+      renderFarmaceuticos();
+      $("modal-confirmar").close();
+      toast(f.name + " saiu da equipe.");
+      await carregar(true);
     } catch (erro) {
+      $("modal-confirmar").close();
       toast(erro.message, "erro");
+    } finally {
+      botao.disabled = false;
     }
   }
   function abrirEstoque(m) {
@@ -626,10 +690,10 @@
       ],
       relatorio: [
         ["Medicamento", "Paciente", "Situação"],
-        ...estado.usuarios.map((u) => [
+        ...medicamentosRelatorio().map((u) => [
           u.medicine,
           u.name,
-          (MED[u.medStatus] || [""])[0],
+          MED[u.medStatus][0],
         ]),
       ],
       estoque: [
@@ -699,22 +763,20 @@
           (m) => m.id === alvo("data-ajustar").dataset.ajustar,
         ),
       );
-    if (alvo("data-alternar")) {
-      const f = estado.farmaceuticos.find(
-        (x) => x.id === alvo("data-alternar").dataset.alternar,
-      );
-      return f.active ? pedirConfirmacao(f) : alternar(f); // desativar pede confirmação; reativar não
+    if (alvo("data-desativar")) {
+      const f = estado.farmaceuticos.find(x => x.id === alvo("data-desativar").dataset.desativar);
+      if (f) pedirConfirmacao(f);
     }
   });
   $("confirmar-desativar").addEventListener("click", async () => {
     const f = estado.farmaceuticos.find((x) => x.id === desativarId);
-    $("modal-confirmar").close();
-    if (f) await alternar(f);
+    if (f) await desativar(f);
   });
   $("novo-farmaceutico").addEventListener("click", () =>
     abrirFarmaceutico(null),
   );
   $("form-farmaceutico").addEventListener("submit", enviarFarmaceutico);
+  $("fm-busca-usuario").addEventListener("input", renderCandidatos);
   $("form-estoque").addEventListener("submit", enviarEstoque);
   $("busca-farmaceuticos").addEventListener("input", renderFarmaceuticos);
   $("busca-usuarios").addEventListener("input", renderUsuarios);
@@ -726,6 +788,10 @@
   });
   window.addEventListener("pageshow", (e) => {
     if (e.persisted && !sessionStorage.getItem("farmaSUSUsuario")) location.replace(PAGINA_LOGIN);
+    else if (e.persisted) carregar();
+  });
+  window.addEventListener("storage", (e) => {
+    if (modoDemonstracao && [demoFarmacia.STORAGE_KEY, contasDemo.CHAVE_PAINEL].includes(e.key)) carregar(true);
   });
   window.addEventListener("hashchange", () => exibir(location.hash.slice(1)));
   window.addEventListener("visibilitychange", () => {

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "farmaSUSDemoNotificationsV2";
+  const { CHAVE_AVISOS, avisosVisiveis } = window.FarmaSUSDadosPaciente;
   const SUMMARY_KEY = "farmaSUSSummaryDismissed";
 
   const categoryConfig = {
@@ -98,12 +98,12 @@
 
   function loadNotifications() {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(CHAVE_AVISOS);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultNotifications));
+      localStorage.setItem(CHAVE_AVISOS, JSON.stringify(defaultNotifications));
     } catch (error) {
       return [...defaultNotifications];
     }
@@ -112,7 +112,7 @@
 
   function saveNotifications() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(notifications));
+      localStorage.setItem(CHAVE_AVISOS, JSON.stringify(notifications));
     } catch (error) {
       // A tela continua funcionando durante a sessão mesmo sem armazenamento local.
     }
@@ -205,14 +205,11 @@
     return card;
   }
 
-  function getFilteredNotifications() {
-    return notifications
+  function renderNotifications() {
+    const avisos = avisosVisiveis(notifications);
+    const filtered = avisos
       .filter((notification) => currentFilter === "todos" || !notification.read)
       .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt));
-  }
-
-  function renderNotifications() {
-    const filtered = getFilteredNotifications();
     const limit = getVisibleLimit();
     if (filtered.length <= limit) expanded = false;
     const displayed = expanded ? filtered : filtered.slice(0, limit);
@@ -220,14 +217,14 @@
     list.replaceChildren(...displayed.map(createNotificationCard));
     emptyState.hidden = filtered.length > 0;
 
-    const unreadCount = notifications.filter((notification) => !notification.read).length;
+    const unreadCount = avisos.filter((notification) => !notification.read).length;
     unreadSummary.textContent = unreadCount
       ? `${unreadCount} ${pluralize(unreadCount, "notificação não lida", "notificações não lidas")}`
       : "Nenhuma notificação não lida";
 
     totalLabel.textContent = currentFilter === "nao-lidas"
       ? `${filtered.length} ${pluralize(filtered.length, "não lida", "não lidas")}`
-      : `${notifications.length} ${pluralize(notifications.length, "aviso", "avisos")}`;
+      : `${avisos.length} ${pluralize(avisos.length, "aviso", "avisos")}`;
 
     loadMoreButton.hidden = filtered.length <= limit;
     loadMoreText.textContent = expanded ? "Mostrar menos" : "Ver mais avisos";

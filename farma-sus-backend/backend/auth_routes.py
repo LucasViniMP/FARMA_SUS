@@ -163,6 +163,12 @@ def register():
     if not email or not password:
         return jsonify(error="E-mail e senha são obrigatórios."), 400
 
+    if (current_app.config.get("APP_ENV") == "development"
+            and not current_app.config.get("FIREBASE_PROJECT_ID")
+            and not current_app.config.get("FIREBASE_WEB_API_KEY")
+            and request.host.split(":")[0] in {"localhost", "127.0.0.1"}):
+        return jsonify(mode="local"), 200
+
     try:
         user = auth_client().create_user(
             email=email,

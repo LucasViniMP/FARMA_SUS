@@ -1,6 +1,9 @@
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
+from firebase_admin import firestore
+from google.api_core.exceptions import FailedPrecondition
 
 from farmasus import create_app
 
@@ -42,7 +45,7 @@ def _db(collections):
     ("get", "/api/admin/units"),
     ("get", "/api/admin/pharmacists"),
     ("post", "/api/admin/pharmacists"),
-    ("post", "/api/admin/pharmacists/accounts"),
+    ("get", "/api/admin/pharmacist-candidates"),
     ("patch", "/api/admin/pharmacists/x"),
     ("get", "/api/admin/users"),
     ("get", "/api/admin/stock"),
@@ -57,7 +60,7 @@ def test_all_routes_require_login(client, method, url):
     ("get", "/api/admin/summary"),
     ("get", "/api/admin/pharmacists"),
     ("post", "/api/admin/pharmacists"),
-    ("post", "/api/admin/pharmacists/accounts"),
+    ("get", "/api/admin/pharmacist-candidates"),
     ("patch", "/api/admin/pharmacists/x"),
     ("get", "/api/admin/users"),
     ("patch", "/api/admin/stock/x"),
@@ -79,11 +82,9 @@ def _grant_setup(user_doc, unit_exists=True):
 
 
 def test_grant_promotes_patient_to_pharmacist(client):
-    updated = _snap("pat-9", {"name": "Ana", "role": "pharmacist", "crf": "CRF-PA 1234",
-                            "unitId": "altamira-sul", "unitName": "Altamira Sul", "active": True})
-    users, db = _grant_setup(_snap("pat-9", {"name": "Ana", "role": "patient"}))
-    users.document.return_value.get.side_effect = [
-        _snap("pat-9", {"name": "Ana", "role": "patient"}), updated]
+    users, db = _grant_setup(_snap("pat-9", {
+        "name": "Ana", "role": "patient", "unitId": "original", "unitName": "Centro",
+    }))
     with _login_as(ADMIN), patch("farmasus.routes.admin.current_identity", return_value=ADMIN), \
             patch("farmasus.routes.admin.db_client", return_value=db):
         response = client.post("/api/admin/pharmacists", json={
@@ -95,7 +96,10 @@ def test_grant_promotes_patient_to_pharmacist(client):
     assert written["role"] == "pharmacist" and written["active"] is True
     assert written["crf"] == "CRF-PA 1234" and written["unitId"] == "altamira-sul"
     assert written["unitName"] == "Altamira Sul" and written["grantedBy"] == "admin-1"
-    assert set(written) == {"role", "active", "crf", "unitId", "unitName", "grantedBy", "grantedAt"}
+    assert written["patientUnitBeforeGrant"] == {"unitId": "original", "unitName": "Centro"}
+    assert set(written) == {
+        "role", "active", "crf", "unitId", "unitName", "grantedBy", "grantedAt", "patientUnitBeforeGrant",
+    }
     assert response.get_json()["pharmacist"]["crf"] == "CRF-PA 1234"
 
 
@@ -111,7 +115,7 @@ def test_grant_accepts_legacy_portuguese_role(client):
 
 @pytest.mark.parametrize("existing_role", ["pharmacist", "admin"])
 def test_grant_rejects_already_elevated_user(client, existing_role):
-    users, db = _grant_setup(_snap("x", {"role": existing_role}))
+    users, db = _grant_setup(_snap("x", {"role": existing_role, "active": True}))
     with _login_as(ADMIN), patch("farmasus.routes.admin.db_client", return_value=db):
         response = client.post("/api/admin/pharmacists",
                             json={"userId": "x", "crf": "CRF-PA 1234", "unitId": "altamira-sul"})
@@ -151,47 +155,49 @@ def test_grant_rejects_unknown_unit(client):
     users.document.return_value.update.assert_not_called()
 
 
-def test_create_pharmacist_account_creates_auth_and_profile(client):
-    users = MagicMock()
-    created = MagicMock(uid="new-pharmacist")
-    users.document.return_value.get.return_value = _snap("new-pharmacist", {
-        "name": "Beatriz Lima", "email": "beatriz@farmasus.gov.br",
-        "cpf": "123.456.789-09", "role": "pharmacist", "active": True,
-        "crf": "CRF-PA 1234", "unitId": "altamira-sul", "unitName": "Altamira Sul",
-    })
-    units = MagicMock()
-    units.stream.return_value = []
-    units.document.return_value.get.return_value = _snap("farmacia-municipal-centro", {}, exists=False)
-    db = _db({"users": users, "units": units})
+def test_grant_promotes_legacy_inactive_pharmacist_without_creating_account(client):
+    users, db = _grant_setup(_snap("ph-1", {"role": "pharmacist", "active": False}))
     with _login_as(ADMIN), patch("farmasus.routes.admin.current_identity", return_value=ADMIN), \
             patch("farmasus.routes.admin.db_client", return_value=db), \
             patch("farmasus.routes.admin.auth_client") as auth:
-        auth.return_value.create_user.return_value = created
-        response = client.post("/api/admin/pharmacists/accounts", json={
-            "name": "Beatriz Lima", "email": "beatriz@farmasus.gov.br",
-            "password": "Senha#2026", "cpf": "123.456.789-09",
-            "crf": "CRF-PA 1234", "unitName": "Farmácia Municipal Centro",
-            "accessRole": "pharmacist",
+        response = client.post("/api/admin/pharmacists", json={
+            "userId": "ph-1", "crf": "CRF-PA 1234", "unitId": "altamira-sul",
+        })
+        auth.assert_not_called()
+    assert response.status_code == 201
+    assert response.get_json()["pharmacist"]["id"] == "ph-1"
+    assert users.document.return_value.update.call_args.args[0]["active"] is True
+
+
+def test_grant_rejects_concurrent_profile_change(client):
+    users, db = _grant_setup(_snap("pat-9", {"role": "patient"}))
+    users.document.return_value.update.side_effect = FailedPrecondition("stale profile")
+    with _login_as(ADMIN), patch("farmasus.routes.admin.current_identity", return_value=ADMIN), \
+            patch("farmasus.routes.admin.db_client", return_value=db):
+        response = client.post("/api/admin/pharmacists", json={
+            "userId": "pat-9", "crf": "CRF-PA 1234", "unitId": "altamira-sul",
+        })
+    assert response.status_code == 409
+    db.write_option.assert_called_once_with(last_update_time=users.document.return_value.get.return_value.update_time)
+
+
+def test_grant_creates_new_unit_in_same_batch_as_promotion(client):
+    users, db = _grant_setup(_snap("pat-9", {"role": "patient"}), unit_exists=False)
+    units = db.collection("units")
+    units.stream.return_value = []
+    with _login_as(ADMIN), patch("farmasus.routes.admin.current_identity", return_value=ADMIN), \
+            patch("farmasus.routes.admin.db_client", return_value=db):
+        response = client.post("/api/admin/pharmacists", json={
+            "userId": "pat-9", "crf": "CRF-PA 1234", "unitName": "Farmácia Nova",
         })
     assert response.status_code == 201
-    auth.return_value.create_user.assert_called_once_with(
-        email="beatriz@farmasus.gov.br", password="Senha#2026", display_name="Beatriz Lima")
-    written = users.document.return_value.set.call_args.args[0]
-    assert written["role"] == "pharmacist" and written["active"] is True
-    assert written["unitId"] == "farmacia-municipal-centro" and written["crf"] == "CRF-PA 1234"
-
-
-def test_create_pharmacist_account_rejects_any_other_access_role(client):
-    with _login_as(ADMIN), patch("farmasus.routes.admin.current_identity", return_value=ADMIN), \
-            patch("farmasus.routes.admin.db_client") as db, \
-            patch("farmasus.routes.admin.auth_client") as auth:
-        response = client.post("/api/admin/pharmacists/accounts", json={
-            "name": "Conta inválida", "email": "invalida@farmasus.gov.br",
-            "password": "Senha#2026", "crf": "CRF-PA 1234",
-            "unitName": "Unidade", "accessRole": "admin",
-        })
-    assert response.status_code == 422
-    auth.return_value.create_user.assert_not_called()
+    assert response.get_json()["pharmacist"]["unitId"] == "farmacia-nova"
+    batch = db.batch.return_value
+    batch.create.assert_called_once_with(units.document.return_value, {
+        "name": "Farmácia Nova", "createdAt": firestore.SERVER_TIMESTAMP,
+    })
+    assert batch.update.call_args.args[0] is users.document.return_value
+    batch.commit.assert_called_once()
 
 
 # ----------------------------------------------------- editar (PATCH)
@@ -239,28 +245,64 @@ def test_patch_empty_or_invalid_body(client):
     users.document.return_value.update.assert_not_called()
 
 
-def test_deactivate_revokes_sessions(client):
+def test_deactivate_restores_patient_and_revokes_sessions(client):
     users, db = _patch_setup()
+    users.document.return_value.get.return_value = _snap("ph-1", {
+        "role": "pharmacist", "active": True, "unitId": "professional",
+        "patientUnitBeforeGrant": {"unitId": "original", "unitName": "Centro"},
+    })
     with _login_as(ADMIN), patch("farmasus.routes.admin.db_client", return_value=db), \
             patch("farmasus.routes.admin.auth_client") as auth:
         response = client.patch("/api/admin/pharmacists/ph-1", json={"active": False})
-    assert response.status_code == 200
-    assert users.document.return_value.update.call_args.args[0] == {"active": False}
+    assert response.status_code == 204
+    changes = users.document.return_value.update.call_args.args[0]
+    assert changes["role"] == "patient" and changes["active"] is True
+    assert changes["unitId"] == "original" and changes["unitName"] == "Centro"
+    for field in ("crf", "grantedAt", "grantedBy", "patientUnitBeforeGrant"):
+        assert changes[field] is firestore.DELETE_FIELD
     auth.return_value.revoke_refresh_tokens.assert_called_once_with("ph-1")
+
+
+def test_patch_cannot_reactivate_legacy_pharmacist(client):
+    users, db = _patch_setup()
+    users.document.return_value.get.return_value = _snap("ph-1", {
+        "role": "pharmacist", "active": False,
+    })
+    with _login_as(ADMIN), patch("farmasus.routes.admin.db_client", return_value=db):
+        response = client.patch("/api/admin/pharmacists/ph-1", json={"active": True})
+    assert response.status_code == 409
+    users.document.return_value.update.assert_not_called()
 
 
 # ----------------------------------------------------------- listagens
 
-def test_list_pharmacists_queries_only_pharmacists(client):
+def test_list_pharmacists_returns_only_active_profiles(client):
     users = MagicMock()
-    users.where.return_value.stream.return_value = [_snap("ph-1", {
-        "name": "Rafael", "cpf": "111", "email": "r@x.com", "crf": "CRF-PA 1",
-        "unitId": "u1", "unitName": "Centro", "active": True, "password": "nunca-vazar"})]
+    users.where.return_value.stream.return_value = [
+        _snap("ph-1", {"name": "Rafael", "active": True, "password": "nunca-vazar"}),
+        _snap("ph-2", {"name": "Inativo", "active": False}),
+    ]
     with _login_as(ADMIN), patch("farmasus.routes.admin.db_client", return_value=_db({"users": users})):
         response = client.get("/api/admin/pharmacists")
-    users.where.assert_called_once_with("role", "==", "pharmacist")
-    item = response.get_json()["pharmacists"][0]
-    assert item["id"] == "ph-1" and item["active"] is True and "password" not in item
+    items = response.get_json()["pharmacists"]
+    assert [item["id"] for item in items] == ["ph-1"]
+    assert items[0]["active"] is True and "password" not in items[0]
+
+
+def test_candidates_include_existing_patients_and_legacy_inactive_pharmacists(client):
+    users = MagicMock()
+    users.where.return_value.stream.side_effect = [
+        [_snap("p1", {"role": "patient", "active": True, "email": "p1@exemplo.test"}),
+         _snap("p2", {"role": "patient", "active": False})],
+        [_snap("ph1", {"role": "pharmacist", "active": True}),
+         _snap("ph2", {"role": "farmacêutico", "active": False, "name": "Ex-profissional"})],
+    ]
+    with _login_as(ADMIN), patch("farmasus.routes.admin.db_client", return_value=_db({"users": users})):
+        response = client.get("/api/admin/pharmacist-candidates")
+    assert response.get_json() == {"users": [
+        {"id": "p1", "name": "", "email": "p1@exemplo.test", "cpf": ""},
+        {"id": "ph2", "name": "Ex-profissional", "email": "", "cpf": ""},
+    ]}
 
 
 def test_list_patients_combines_exam_and_stock(client):
@@ -296,20 +338,49 @@ def test_units_and_stock(client):
     assert stock == {"id": "m1", "medicine": "Insulina", "unitName": "Centro", "quantity": 5, "minimum": 0}
 
 
-def test_summary_shape(client):
+def test_summary_counts_exams_and_uses_current_patient_and_stock_records(client):
+    now = datetime.now(timezone.utc)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    reviewed = now - timedelta(minutes=1)
     users, exams, medicines = MagicMock(), MagicMock(), MagicMock()
     users.where.return_value.stream.side_effect = [
-        [_snap("p1", {"name": "Maria"})],                       # pacientes (dentro de _patient_rows)
-        [_snap("ph", {"active": True}), _snap("ph2", {"active": False})],  # farmacêuticos
+        [_snap("p1", {"name": "Maria"}), _snap("p2", {"name": "João"})],
+        [_snap("ph", {"active": True}), _snap("ph2", {"active": False})],
     ]
-    exams.stream.return_value = [_snap("e1", {"patientId": "p1", "status": "approved", "medicineName": "X"})]
-    medicines.stream.return_value = []
+    exams.stream.return_value = [
+        _snap("e1", {
+            "patientId": "p1", "status": "Aprovado", "medicineName": "Insulina",
+            "unitId": "u1", "submittedAt": month_start, "approvedAt": reviewed,
+        }),
+        _snap("e2", {
+            "patientId": "p1", "status": "linked", "medicineName": "Insulina",
+            "unitId": "u1", "submittedAt": now.isoformat(),
+            "link": {"medicamentoId": "indisponivel", "nome": "Insulina"},
+        }),
+        _snap("e3", {
+            "patientId": "p2", "status": "released", "submittedAt": now,
+            "reviewedAt": reviewed,
+        }),
+        _snap("e4", {"patientId": "p3", "status": "Pendente", "submittedAt": now}),
+        _snap("e5", {
+            "patientId": "p4", "status": "rejected", "submittedAt": now,
+            "rejectedAt": reviewed.isoformat(),
+        }),
+    ]
+    medicines.stream.return_value = [
+        _snap("disponivel", {"name": "Insulina", "unitId": "u1", "quantity": 20, "available": True}),
+        _snap("indisponivel", {"name": "Insulina", "unitId": "u1", "quantity": 3, "available": False}),
+    ]
     db = _db({"users": users, "exams": exams, "medicines": medicines})
     with _login_as(ADMIN), patch("farmasus.routes.admin.db_client", return_value=db):
         data = client.get("/api/admin/summary").get_json()
-    assert data["patients"] == 1 and data["activePharmacists"] == 1
-    assert data["exams"] == {"approved": 1, "under_review": 0, "denied": 0}
-    assert len(data["weeks"]) == 7 and data["awaitingMedicine"] == 1
+    exams.stream.assert_called_once()
+    assert data["patients"] == 2 and data["activePharmacists"] == 1
+    assert data["reportsMonth"] == 5
+    assert data["exams"] == {"approved": 3, "under_review": 1, "denied": 1}
+    assert len(data["weeks"]) == 7 and sum(data["weeks"]) == 3
+    assert data["awaitingMedicine"] == 1
+    assert data["medicines"] == {"withdrawn": 1, "available": 0, "out": 1}
 
 
 # -------------------------------------------------------------- estoque

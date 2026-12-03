@@ -7,6 +7,7 @@ import unicodedata
 from flask import Blueprint, jsonify, request
 from firebase_admin import firestore
 
+from ..exam_status import exam_status_code as _status_code
 from ..firebase import db_client
 from ..security import current_identity, require_firebase_config, require_roles
 
@@ -54,20 +55,6 @@ def _now_iso():
 def _normalized(value):
     text = unicodedata.normalize("NFD", str(value or ""))
     return "".join(char for char in text if unicodedata.category(char) != "Mn").lower().strip()
-
-
-def _status_code(value):
-    raw = _normalized(value).replace(" ", "_").replace("-", "_")
-    aliases = {
-        "pendente": "pending",
-        "em_analise": "under_review",
-        "aprovado": "approved",
-        "vinculado": "linked",
-        "liberado": "released",
-        "reprovado": "rejected",
-        "recusado": "rejected",
-    }
-    return aliases.get(raw, raw or "pending")
 
 
 def _history_entry(action, detail, professional):

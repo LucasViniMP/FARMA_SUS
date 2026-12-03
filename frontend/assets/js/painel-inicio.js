@@ -1,8 +1,7 @@
 (function () {
   "use strict";
 
-  // Mesma chave usada por painel-informacoes.js, que grava os avisos.
-  const STORAGE_KEY = "farmaSUSDemoNotificationsV2";
+  const { CHAVE_AVISOS, avisosVisiveis } = window.FarmaSUSDadosPaciente;
 
   const titulo = document.getElementById("titulo-ultimo-aviso");
   const texto = document.getElementById("texto-ultimo-aviso");
@@ -10,7 +9,7 @@
 
   function carregarAvisos() {
     try {
-      const salvo = localStorage.getItem(STORAGE_KEY);
+      const salvo = localStorage.getItem(CHAVE_AVISOS);
       const avisos = salvo ? JSON.parse(salvo) : [];
       return Array.isArray(avisos) ? avisos : [];
     } catch (erro) {
@@ -25,7 +24,7 @@
     )[0];
   }
 
-  const ultimo = obterUltimoAviso(carregarAvisos());
+  const ultimo = obterUltimoAviso(avisosVisiveis(carregarAvisos()));
   if (!ultimo) return; // Sem avisos: mantém a mensagem padrão do HTML.
 
   titulo.textContent = ultimo.title;

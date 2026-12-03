@@ -14,9 +14,12 @@ from datetime import datetime, timedelta, timezone
 import re
 import unicodedata
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from firebase_admin import firestore
+from google.api_core.exceptions import AlreadyExists, FailedPrecondition, NotFound
+from google.cloud.firestore_v1.base_query import FieldFilter
 
+from ..exam_status import exam_status_code
 from ..firebase import auth_client, db_client
 from ..security import ROLE_ALIASES, current_identity, require_firebase_config, require_roles
 
@@ -93,27 +96,24 @@ def _unit(db, unit_id):
     return unit_id, (snapshot.to_dict() or {}).get("name") or unit_id
 
 
-def _unit_for_new_account(db, unit_id, unit_name):
-    """Obtém uma unidade existente ou cria a unidade informada pelo administrador."""
+def _resolve_pharmacist_unit(db, unit_id, unit_name):
+    """Resolve a unidade e prepara uma referência de criação quando necessário."""
     if unit_id:
-        return _unit(db, unit_id)
+        unit_id, name = _unit(db, unit_id)
+        return unit_id, name, None
     name = _text(unit_name, "a unidade", 120)
     normalized_name = _normalized(name)
     for snapshot in db.collection("units").stream():
         data = snapshot.to_dict() or {}
         if _normalized(data.get("name") or snapshot.id) == normalized_name:
-            return snapshot.id, data.get("name") or name
+            return snapshot.id, data.get("name") or name, None
     base_id = re.sub(r"[^a-z0-9]+", "-", normalized_name).strip("-")[:70] or "unidade"
     unit_id = base_id
     suffix = 2
     while db.collection("units").document(unit_id).get().exists:
         unit_id = f"{base_id[:65]}-{suffix}"
         suffix += 1
-    db.collection("units").document(unit_id).set({
-        "name": name,
-        "createdAt": firestore.SERVER_TIMESTAMP,
-    })
-    return unit_id, name
+    return unit_id, name, db.collection("units").document(unit_id)
 
 
 def _non_negative_int(value, label):
@@ -123,30 +123,9 @@ def _non_negative_int(value, label):
     return value
 
 
-def _email(value):
-    email = _text(value, "o e-mail", 120).lower()
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        raise DomainError("Informe um e-mail válido.", 422)
-    return email
-
-
-def _password(value):
-    password = str(value or "")
-    if len(password) < 8:
-        raise DomainError("A senha deve ter pelo menos 8 caracteres.", 422)
-    return password
-
-
-def _pharmacist_access_role(value):
-    if value != "pharmacist":
-        raise DomainError("O perfil de acesso deve ser Farmacêutico.", 422)
-    return "pharmacist"
-
-
-def _pharmacist_payload(snapshot):
-    data = snapshot.to_dict() or {}
+def _pharmacist_payload(user_id, data):
     return {
-        "id": snapshot.id,
+        "id": user_id,
         "name": data.get("name") or "",
         "cpf": data.get("cpf") or "",
         "email": data.get("email") or "",
@@ -157,14 +136,34 @@ def _pharmacist_payload(snapshot):
     }
 
 
-def _load_pharmacist(db, pharmacist_id):
-    ref = db.collection("users").document(pharmacist_id)
-    snapshot = ref.get()
-    if not snapshot.exists:
-        raise DomainError("Farmacêutico não encontrado.", 404)
-    if _role_of(snapshot.to_dict()) != "pharmacist":
-        raise DomainError("Este usuário não é farmacêutico.", 409)
-    return ref, snapshot
+def _profiles_with_role(db, role):
+    roles = [role, *(alias for alias, canonical in ROLE_ALIASES.items() if canonical == role)]
+    return db.collection("users").where(filter=FieldFilter("role", "in", roles)).stream()
+
+
+def _can_grant_pharmacist(data):
+    role = _role_of(data)
+    if role == "patient":
+        return data.get("active") is not False
+    # Cadastros desativados antes da mudança ainda têm o papel de farmacêutico.
+    return role == "pharmacist" and data.get("active") is not True
+
+
+def _update_profile(db, ref, snapshot, changes, new_unit=None):
+    option = db.write_option(last_update_time=snapshot.update_time)
+    try:
+        if new_unit is None:
+            ref.update(changes, option=option)
+        else:
+            batch = db.batch()
+            batch.create(new_unit, {
+                "name": changes["unitName"],
+                "createdAt": firestore.SERVER_TIMESTAMP,
+            })
+            batch.update(ref, changes, option=option)
+            batch.commit()
+    except (AlreadyExists, FailedPrecondition, NotFound) as error:
+        raise DomainError("O perfil foi alterado. Atualize a página e tente novamente.", 409) from error
 
 
 # ---------------------------------------------------------------- unidades
@@ -184,148 +183,148 @@ def list_units():
 @admin_bp.get("/pharmacists")
 @require_roles("admin")
 def list_pharmacists():
-    snapshots = db_client().collection("users").where("role", "==", "pharmacist").stream()
-    return jsonify(pharmacists=[_pharmacist_payload(snapshot) for snapshot in snapshots])
+    snapshots = _profiles_with_role(db_client(), "pharmacist")
+    return jsonify(pharmacists=[
+        _pharmacist_payload(snapshot.id, data)
+        for snapshot in snapshots
+        if (data := snapshot.to_dict() or {}).get("active") is True
+    ])
+
+
+@admin_bp.get("/pharmacist-candidates")
+@require_roles("admin")
+def list_pharmacist_candidates():
+    db = db_client()
+    candidates = []
+    for role in ("patient", "pharmacist"):
+        for snapshot in _profiles_with_role(db, role):
+            data = snapshot.to_dict() or {}
+            if not _can_grant_pharmacist(data):
+                continue
+            candidates.append({
+                "id": snapshot.id,
+                "name": data.get("name") or "",
+                "email": data.get("email") or "",
+                "cpf": data.get("cpf") or "",
+            })
+    return jsonify(users=candidates)
 
 
 @admin_bp.post("/pharmacists")
 @require_roles("admin")
 def grant_pharmacist():
-    """Eleva um paciente já cadastrado para farmacêutico. Não cria conta nem senha."""
+    """Concede acesso profissional a uma conta existente."""
     body = request.get_json(silent=True) or {}
     user_id = _text(body.get("userId"), "o usuário", 128)
+    if "/" in user_id:
+        raise DomainError("Usuário não encontrado.", 404)
     crf = _crf(body.get("crf"))
     db = db_client()
-    unit_id, unit_name = _unit(db, body.get("unitId"))
-
     ref = db.collection("users").document(user_id)
     snapshot = ref.get()
     if not snapshot.exists:
         raise DomainError("Usuário não encontrado.", 404)
-    if _role_of(snapshot.to_dict()) != "patient":
-        raise DomainError("Este usuário já possui acesso elevado.", 409)
+    data = snapshot.to_dict() or {}
+    if not _can_grant_pharmacist(data):
+        raise DomainError("Esta conta não está disponível para promoção.", 409)
 
-    # Só estes campos são gravados; qualquer "role" enviado no corpo é ignorado.
-    ref.update({
+    unit_id, unit_name, new_unit = _resolve_pharmacist_unit(db, body.get("unitId"), body.get("unitName"))
+    patient_unit = (
+        {key: data[key] for key in ("unitId", "unitName") if key in data}
+        if _role_of(data) == "patient" else (data.get("patientUnitBeforeGrant") or {})
+    )
+    changes = {
         "role": "pharmacist",
         "active": True,
         "crf": crf,
         "unitId": unit_id,
         "unitName": unit_name,
-        "grantedBy": current_identity()["uid"],
-        "grantedAt": firestore.SERVER_TIMESTAMP,
-    })
-    return jsonify(pharmacist=_pharmacist_payload(ref.get())), 201
-
-
-@admin_bp.post("/pharmacists/accounts")
-@require_roles("admin")
-def create_pharmacist_account():
-    """Cria uma conta de farmacêutico no Firebase Auth e seu perfil no Firestore."""
-    body = request.get_json(silent=True) or {}
-    name = _text(body.get("name"), "o nome completo", 120)
-    email = _email(body.get("email"))
-    password = _password(body.get("password"))
-    _pharmacist_access_role(body.get("accessRole"))
-    cpf = str(body.get("cpf") or "").strip()
-    crf = _crf(body.get("crf"))
-    db = db_client()
-    unit_id, unit_name = _unit_for_new_account(
-        db, body.get("unitId"), body.get("unitName"))
-
-    if cpf and len(re.sub(r"\D", "", cpf)) != 11:
-        raise DomainError("Informe um CPF com 11 dígitos.", 422)
-
-    try:
-        user = auth_client().create_user(
-            email=email,
-            password=password,
-            display_name=name,
-        )
-    except Exception as error:
-        if "already exists" in str(error).lower() or "email" in str(error).lower():
-            raise DomainError("Este e-mail já está cadastrado.", 409) from error
-        raise DomainError("Não foi possível criar a conta de acesso.", 503) from error
-
-    profile = {
-        "name": name,
-        "email": email,
-        "cpf": cpf,
-        "role": "pharmacist",
-        "active": True,
-        "crf": crf,
-        "unitId": unit_id,
-        "unitName": unit_name,
+        "patientUnitBeforeGrant": patient_unit,
         "grantedBy": current_identity()["uid"],
         "grantedAt": firestore.SERVER_TIMESTAMP,
     }
-    try:
-        db.collection("users").document(user.uid).set(profile)
-    except Exception as error:
-        # Evita deixar uma conta de autenticação sem perfil e sem permissão.
-        try:
-            auth_client().delete_user(user.uid)
-        except Exception:
-            pass
-        raise DomainError("Não foi possível salvar o perfil do farmacêutico.", 503) from error
-
-    return jsonify(pharmacist=_pharmacist_payload(
-        db.collection("users").document(user.uid).get()
-    )), 201
+    _update_profile(db, ref, snapshot, changes, new_unit)
+    return jsonify(pharmacist=_pharmacist_payload(user_id, data | changes)), 201
 
 
 @admin_bp.patch("/pharmacists/<pharmacist_id>")
 @require_roles("admin")
 def update_pharmacist(pharmacist_id):
-    """Aceita somente crf, unitId e active. Nome, CPF e e-mail são do perfil da pessoa."""
     body = request.get_json(silent=True) or {}
     db = db_client()
-    ref, _snapshot = _load_pharmacist(db, pharmacist_id)
+    ref = db.collection("users").document(pharmacist_id)
+    snapshot = ref.get()
+    if not snapshot.exists:
+        raise DomainError("Farmacêutico não encontrado.", 404)
+    data = snapshot.to_dict() or {}
+    if _role_of(data) != "pharmacist" or data.get("active") is not True:
+        raise DomainError("Este usuário não é um farmacêutico ativo.", 409)
+
+    if "active" in body:
+        if body["active"] is not False:
+            raise DomainError("Para conceder acesso, use a promoção de usuário.", 422)
+        patient_unit = data.get("patientUnitBeforeGrant") or {}
+        _update_profile(db, ref, snapshot, {
+            "role": "patient",
+            "active": True,
+            "unitId": patient_unit.get("unitId", firestore.DELETE_FIELD),
+            "unitName": patient_unit.get("unitName", firestore.DELETE_FIELD),
+            "crf": firestore.DELETE_FIELD,
+            "patientUnitBeforeGrant": firestore.DELETE_FIELD,
+            "grantedBy": firestore.DELETE_FIELD,
+            "grantedAt": firestore.DELETE_FIELD,
+        })
+        try:
+            auth_client().revoke_refresh_tokens(pharmacist_id)
+        except Exception:
+            # As rotas profissionais já verificam o novo papel no Firestore.
+            current_app.logger.warning("Não foi possível revogar a sessão do perfil desativado.")
+        return "", 204
 
     changes = {}
+    new_unit = None
     if "crf" in body:
         changes["crf"] = _crf(body["crf"])
-    if "unitId" in body:
-        changes["unitId"], changes["unitName"] = _unit(db, body["unitId"])
-    if "active" in body:
-        if not isinstance(body["active"], bool):
-            raise DomainError("O campo active deve ser verdadeiro ou falso.", 422)
-        changes["active"] = body["active"]
+    if "unitId" in body or "unitName" in body:
+        changes["unitId"], changes["unitName"], new_unit = _resolve_pharmacist_unit(
+            db, body.get("unitId"), body.get("unitName")
+        )
     if not changes:
         raise DomainError("Nenhuma alteração válida foi enviada.", 422)
 
-    ref.update(changes)
-    if changes.get("active") is False:
-        try:
-            # Derruba sessões já abertas; o bloqueio em si vem de active=False.
-            auth_client().revoke_refresh_tokens(pharmacist_id)
-        except Exception:
-            pass
-    return jsonify(pharmacist=_pharmacist_payload(ref.get()))
+    _update_profile(db, ref, snapshot, changes, new_unit)
+    return jsonify(pharmacist=_pharmacist_payload(pharmacist_id, data | changes))
 
 
 # ---------------------------------------------------------------- pacientes
 
-def _med_status(exam_status, medicine_quantity):
+def _med_status(exam_status, available):
     if exam_status == "released":
         return "withdrawn"
     if exam_status in ("approved", "linked"):
-        return "available" if (medicine_quantity or 0) > 0 else "out"
+        return "available" if available else "out"
     return None
 
 
-def _patient_rows(db):
+def _patient_rows(db, exams=None):
     """Um registro por paciente, com o laudo mais recente e a situação do medicamento."""
-    stock = {}
+    available_ids = set()
+    available_names = set()
     for medicine in db.collection("medicines").stream():
         data = medicine.to_dict() or {}
-        stock[(data.get("name"), data.get("unitId"))] = int(data.get("quantity") or 0)
+        quantity = int(data.get("quantity", data.get("quantidade", 0)) or 0)
+        if quantity > 0 and data.get("available", data.get("disponivel", True)) is not False:
+            available_ids.add((medicine.id, data.get("unitId")))
+            name = _normalized(data.get("name") or data.get("nome"))
+            if name:
+                available_names.add((name, data.get("unitId")))
 
+    if exams is None:
+        exams = (exam.to_dict() or {} for exam in db.collection("exams").stream())
     latest = {}
-    for exam in db.collection("exams").stream():
-        data = exam.to_dict() or {}
+    for data in exams:
         patient_id = data.get("patientId")
-        sent = data.get("submittedAt")
+        sent = _report_date(data.get("submittedAt") or data.get("envio"))
         if patient_id and (patient_id not in latest or _newer(sent, latest[patient_id][0])):
             latest[patient_id] = (sent, data)
 
@@ -333,8 +332,15 @@ def _patient_rows(db):
     for patient in db.collection("users").where("role", "==", "patient").stream():
         data = patient.to_dict() or {}
         _sent, exam = latest.get(patient.id, (None, {}))
-        raw_status = exam.get("status")
-        quantity = stock.get((exam.get("medicineName"), exam.get("unitId")))
+        raw_status = exam_status_code(exam.get("status")) if exam else None
+        link = exam.get("link") or exam.get("vinculo") or {}
+        medicine_id = link.get("medicamentoId")
+        medicine = link.get("nome") or exam.get("medicineName") or exam.get("medicamento") or ""
+        unit_id = exam.get("unitId")
+        available = (
+            (medicine_id, unit_id) in available_ids if medicine_id
+            else (_normalized(medicine), unit_id) in available_names
+        )
         rows.append({
             "id": patient.id,
             "name": data.get("name") or "",
@@ -342,8 +348,8 @@ def _patient_rows(db):
             "email": data.get("email") or "",
             "unitName": data.get("unitName") or "",
             "examStatus": EXAM_STATUS.get(raw_status),
-            "medStatus": _med_status(raw_status, quantity),
-            "medicine": exam.get("medicineName") or "",
+            "medStatus": _med_status(raw_status, available),
+            "medicine": medicine,
         })
     return rows
 
@@ -360,6 +366,17 @@ def _newer(candidate, current):
     if current is None:
         return True
     return candidate > current
+
+
+def _report_date(value):
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(value, datetime):
+        return None
+    return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 # ------------------------------------------------------------------ estoque
@@ -410,8 +427,9 @@ def _week_buckets(now, weeks=7):
 @require_roles("admin")
 def summary():
     db = db_client()
-    rows = _patient_rows(db)
-    pharmacists = db.collection("users").where("role", "==", "pharmacist").stream()
+    exam_records = [snapshot.to_dict() or {} for snapshot in db.collection("exams").stream()]
+    rows = _patient_rows(db, exam_records)
+    pharmacists = _profiles_with_role(db, "pharmacist")
     active_pharmacists = sum(1 for p in pharmacists if (p.to_dict() or {}).get("active") is True)
 
     now = datetime.now(timezone.utc)
@@ -421,17 +439,17 @@ def summary():
     exams = {"approved": 0, "under_review": 0, "denied": 0}
     reports_month = 0
 
-    for snapshot in db.collection("exams").stream():
-        data = snapshot.to_dict() or {}
-        mapped = EXAM_STATUS.get(data.get("status"))
+    for data in exam_records:
+        mapped = EXAM_STATUS.get(exam_status_code(data.get("status")))
         if mapped:
             exams[mapped] += 1
-        sent = data.get("submittedAt")
-        if isinstance(sent, datetime) and sent >= month_start:
+        sent = _report_date(data.get("submittedAt") or data.get("envio"))
+        if sent and month_start <= sent <= now:
             reports_month += 1
-        # Campo assumido: reviewedAt = quando o farmacêutico analisou o laudo.
-        reviewed = data.get("reviewedAt")
-        if isinstance(reviewed, datetime):
+        reviewed = _report_date(
+            data.get("reviewedAt") or data.get("approvedAt") or data.get("rejectedAt")
+        )
+        if reviewed and reviewed <= now:
             for index in range(len(buckets) - 1, -1, -1):
                 if reviewed >= buckets[index]:
                     weeks[index] += 1

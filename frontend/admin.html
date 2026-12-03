@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Área administrativa | FarmaSUS</title>
+    <script src="assets/js/entrada-local.js"></script>
     <link rel="stylesheet" href="css/global.css" />
     <link rel="stylesheet" href="css/painel-lateral.css" />
     <link rel="stylesheet" href="css/farmaceutico.css" />
@@ -11,6 +12,7 @@
     <link rel="stylesheet" href="css/perfil.css" />
     <script src="assets/js/tema.js"></script>
     <script src="assets/js/contas-demo.js" defer></script>
+    <script src="assets/js/dados-demo-farmacia.js" defer></script>
     <script src="assets/js/painel-admin.js" defer></script>
   </head>
   <body class="pagina-painel pagina-farmaceutico">
@@ -118,11 +120,11 @@
             <div>
               <h1>Farmacêuticos</h1>
               <p class="descricao-painel">
-                Cadastre profissionais, ajuste ou retire o acesso de farmacêutico.
+                Promova usuários cadastrados e gerencie o acesso da equipe.
               </p>
             </div>
             <button class="botao-primario" id="novo-farmaceutico" type="button">
-              Cadastrar profissional
+              Promover usuário
             </button>
           </div>
           <div class="cartao-conteudo cartao-listagem">
@@ -139,17 +141,17 @@
               /></label>
             </div>
             <div class="tabela-container">
-              <table class="tabela-farmaceutico">
-                <thead>
-                  <tr>
-                    <th>Nome</th>
-                    <th>CPF</th>
-                    <th>Unidade</th>
-                    <th>Situação</th>
-                    <th></th>
+              <table class="tabela-farmaceutico tabela-equipe" role="table" aria-label="Equipe de farmacêuticos ativos">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Nome</th>
+                    <th scope="col" role="columnheader">CPF</th>
+                    <th scope="col" role="columnheader">Unidade</th>
+                    <th scope="col" role="columnheader">Situação</th>
+                    <th scope="col" role="columnheader" aria-label="Ações"></th>
                   </tr>
                 </thead>
-                <tbody id="lista-farmaceuticos"></tbody>
+                <tbody id="lista-farmaceuticos" role="rowgroup"></tbody>
               </table>
             </div>
           </div>
@@ -341,8 +343,7 @@
       <form id="form-farmaceutico" novalidate>
         <div class="cabecalho-modal">
           <div>
-            <p class="etiqueta-secao">Nova conta profissional</p>
-            <h2 id="titulo-farmaceutico">Cadastrar farmacêutico</h2>
+            <h2 id="titulo-farmaceutico">Promover usuário a farmacêutico</h2>
           </div>
           <button
             class="botao-fechar-modal"
@@ -356,30 +357,17 @@
           </button>
         </div>
         <div class="grade-formulario-modal">
-          <div class="campo-modal campo-modal-completo">
-            <label for="fm-name">Nome completo *</label
-            ><input id="fm-name" name="name" type="text" maxlength="120" autocomplete="name" required />
-          </div>
-          <div class="campo-modal">
-            <label for="fm-cpf">CPF</label
-            ><input id="fm-cpf" name="cpf" type="text" maxlength="14" inputmode="numeric" placeholder="000.000.000-00" />
-          </div>
-          <div class="campo-modal">
-            <label for="fm-email">E-mail profissional *</label
-            ><input id="fm-email" name="email" type="email" maxlength="120" autocomplete="email" required />
-          </div>
-          <div class="campo-modal campo-modal-completo" id="bloco-senha-farmaceutico">
-            <label for="fm-password" id="fm-password-label">Senha inicial *</label>
-            <input id="fm-password" name="password" type="password" minlength="8" autocomplete="new-password" required />
-            <small class="ajuda-campo">Mínimo de 8 caracteres. O profissional usará estas credenciais no login normal.</small>
-          </div>
-          <div class="campo-modal" id="bloco-perfil-acesso">
-            <label for="fm-accessRole">Perfil de acesso *</label>
-            <select id="fm-accessRole" name="accessRole" required>
-              <option value="pharmacist">Farmacêutico</option>
+          <div class="campo-modal campo-modal-completo" id="bloco-usuario-farmaceutico">
+            <label for="fm-busca-usuario">Buscar conta cadastrada</label>
+            <input id="fm-busca-usuario" type="search" placeholder="Nome, e-mail ou CPF" />
+            <label for="fm-usuario">Usuário *</label>
+            <select id="fm-usuario" name="userId" size="4" aria-describedby="fm-nivel" required>
+              <option disabled>Carregando usuários…</option>
             </select>
-            <small class="ajuda-campo">Este perfil libera exclusivamente a tela do farmacêutico.</small>
           </div>
+          <p class="texto-apoio-modal campo-modal-completo" id="fm-nivel">
+            O profissional usará o e-mail e a senha que já tem.
+          </p>
           <div class="campo-modal">
             <label for="fm-crf">CRF *</label
             ><input
@@ -393,9 +381,9 @@
           </div>
           <div class="campo-modal">
             <label for="fm-unitName">Unidade *</label
-            ><input id="fm-unitName" name="unitName" type="text" maxlength="120" placeholder="Ex.: Farmácia Municipal Centro" required />
+            ><input id="fm-unitName" name="unitName" type="text" list="fm-unidades" maxlength="120" placeholder="Ex.: Farmácia Municipal Centro" required />
+            <datalist id="fm-unidades"></datalist>
           </div>
-          <p class="texto-apoio-modal" id="fm-nivel">Esta conta receberá acesso à tela do farmacêutico após o primeiro login.</p>
         </div>
         <span
           class="erro-campo erro-formulario"
@@ -414,7 +402,7 @@
             id="salvar-farmaceutico"
             type="submit"
           >
-            Criar conta e acesso
+            Promover usuário
           </button>
         </div>
       </form>

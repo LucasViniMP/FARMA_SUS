@@ -87,9 +87,8 @@
   gap: 10px;
   align-items: center;
 }
-.status.desativado {
-  color: #5f6b70;
-  background: #eef1f1;
+.rotulo-celula-equipe {
+  display: none;
 }
 .cartao-listagem {
   flex: 1 0 260px;
@@ -106,6 +105,60 @@
   .grafico {
     gap: 7px;
   }
+  .tabela-equipe,
+  .tabela-equipe tbody {
+    display: block;
+    min-width: 0;
+  }
+  .tabela-equipe thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .tabela-equipe tr {
+    display: block;
+  }
+  .tabela-equipe .linha-equipe {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 16px;
+    gap: 6px 12px;
+    border-bottom: 1px solid var(--farma-borda);
+  }
+  .tabela-equipe td {
+    display: block;
+    min-width: 0;
+  }
+  .tabela-equipe .linha-equipe td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .linha-equipe td:nth-child(2),
+  .linha-equipe td:nth-child(3),
+  .linha-equipe td:last-child {
+    grid-column: 1 / -1;
+  }
+  .linha-equipe td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+  .linha-equipe .acoes-linha {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .rotulo-celula-equipe {
+    display: inline-block;
+    margin-right: 8px;
+    color: var(--farma-texto-suave);
+  }
+}
+.grade-formulario-modal #fm-nivel {
+  margin: 0;
 }
 .modal-formulario input[readonly] {
   background: #f6f8f8;

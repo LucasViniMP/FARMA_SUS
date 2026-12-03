@@ -20,7 +20,7 @@ Sistema web para acompanhamento e solicitação de medicamentos disponibilizados
   - Área do administrador: painel com resumo, gestão de farmacêuticos, lista de pacientes e ajuste
     de estoque, com exportação em CSV.
   - Níveis de acesso: concessão do acesso de farmacêutico a partir de um paciente já cadastrado,
-    com CRF e unidade, edição, desativação e reativação.
+    com CRF e unidade, edição e desativação.
   - Backend do administrador: rotas `/api/admin/*` (`backend/routes/admin.py`), com acesso restrito
     ao papel `admin`.
   - Testes automatizados do administrador (`tests/test_admin.py`).
@@ -37,7 +37,7 @@ Sistema web para acompanhamento e solicitação de medicamentos disponibilizados
 
 ## 🚀 Como Executar e Acessar o Projeto
 
-Para login, cadastro, Firebase e persistência de dados reais, abra o sistema somente pelo servidor Flask. Não use Live Server, a porta `5500` ou o arquivo HTML diretamente: eles não possuem as rotas da API e retornam HTTP 405 ao fazer login.
+O Flask serve as telas e a API. Se você abrir o projeto pelo **Go Live** do VS Code na porta `5500`, a mesma aba vai automaticamente para `http://localhost:5000`. Mantenha o Flask rodando para usar o sistema.
 
 ### Opção 1: Rodando com o Back-end (Completo com Firebase/Firestore)
 
@@ -142,7 +142,7 @@ liberação também cria um registro em `dispensations`. O perfil farmacêutico 
 
 A área do administrador pode ser aberta diretamente em `frontend/admin.html` ou em
 `http://localhost:5000/admin.html` quando o Flask estiver rodando. Sem sessão Firebase ela usa dados
-demonstrativos persistidos no navegador (chave `farmasus_admin_demo` do `localStorage`), o que permite
+demonstrativos persistidos no navegador (chave `farmasus_admin_demo_v1` do `localStorage`), o que permite
 testar o painel, a concessão de acesso, a edição de farmacêuticos e o ajuste de estoque sem banco de
 dados. Para voltar ao estado inicial, limpe os dados do site no navegador.
 
@@ -160,17 +160,14 @@ O sistema trabalha do menor para o maior privilégio:
 - **Farmacêutico (`pharmacist`):** só o administrador concede, elevando uma conta que já existe.
 - **Administrador (`admin`):** maior nível, criado fora da tela.
 
-#### Novo farmacêutico
+#### Promover usuário a farmacêutico
 
-O botão **Novo farmacêutico** não cria conta nem senha. O administrador busca, por nome, CPF ou
-e-mail, uma conta de paciente já cadastrada e preenche apenas o que pertence ao nível de farmacêutico:
-**CRF** (obrigatório, no formato `CRF-PA 0000`) e **Unidade** (lista vinda da coleção `units`). Nome,
-CPF e e-mail aparecem somente para leitura, pois pertencem ao perfil da própria pessoa. Quem ainda não
-tem conta precisa se cadastrar antes. Ao confirmar, o servidor grava em `users/<id>` os campos
-`role: "pharmacist"`, `active: true`, `crf`, `unitId`, `unitName`, `grantedBy` e `grantedAt`.
+Em **Promover usuário**, o administrador busca por nome, CPF ou e-mail, seleciona uma conta cadastrada
+e informa o **CRF** no formato `CRF-PA 0000` e a **unidade**. O profissional entra pela tela de
+farmacêutico com o e-mail e a senha da mesma conta.
 
-Na edição, apenas CRF e unidade podem ser alterados. **Desativar** grava `active: false` e derruba as
-sessões abertas do profissional; o acesso pode ser reativado depois.
+A equipe exibe apenas farmacêuticos ativos. **Desativar** retira o acesso profissional e devolve
+o perfil de paciente à conta. Para voltar à equipe, o usuário passa novamente pela promoção.
 
 #### Rotas `/api/admin/*`
 
@@ -179,10 +176,10 @@ Todas exigem `role: "admin"` e respondem `{ "error": "mensagem" }` em caso de fa
 - `GET /summary`: totais do painel (pacientes, laudos do mês, farmacêuticos ativos, laudos e
   medicamentos por status e laudos analisados por semana).
 - `GET /units`: unidades disponíveis para o formulário.
-- `GET /pharmacists`: lista de farmacêuticos.
-- `POST /pharmacists`: recebe `{ userId, crf, unitId }` e eleva um paciente existente. Responde `404`
-  se o usuário não existe, `409` se ele já é farmacêutico ou administrador e `422` para dados inválidos.
-- `PATCH /pharmacists/<id>`: aceita somente `crf`, `unitId` e `active`, e só se o alvo já for farmacêutico.
+- `GET /pharmacists`: lista dos farmacêuticos ativos.
+- `GET /pharmacist-candidates`: contas elegíveis para promoção.
+- `POST /pharmacists`: promove uma conta existente com `userId`, `crf` e `unitId` ou `unitName`.
+- `PATCH /pharmacists/<id>`: altera o CRF e a unidade de um profissional ativo ou retira seu acesso com `{ active: false }`.
 - `GET /users`: pacientes, com o laudo mais recente e a situação do medicamento de cada um.
 - `GET /stock` e `PATCH /stock/<id>`: consulta e ajuste de `quantity` e `minimum` (inteiros maiores
   ou iguais a zero).
@@ -202,10 +199,6 @@ real, ajuste em `farma-sus-backend/backend/routes/admin.py`.
 
 #### Testes
 
-Na pasta `farma-sus-backend`, com o ambiente virtual ativo, rode `python -m pytest`. Os 69 testes
-passam sem acesso ao banco, pois `tests/test_admin.py` usa um Firestore simulado e cobre permissões,
-elevação de paciente a farmacêutico, validações de CRF e unidade, edição e estoque.
-
-Comprovação da execução (`python -m pytest` em `farma-sus-backend`): 69 testes aprovados, sendo 46 de
-`tests/test_admin.py` e 23 dos testes já existentes (`test_app.py`, `test_auth.py`,
-`test_pharmacist.py` e `test_storage.py`).
+Na pasta `farma-sus-backend`, com o ambiente virtual ativo, rode `python -m pytest`.
+Os testes do administrador usam um Firestore simulado e cobrem permissões, promoção,
+desativação, validações de CRF e unidade, edição e estoque.

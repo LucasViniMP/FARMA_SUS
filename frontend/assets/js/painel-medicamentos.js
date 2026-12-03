@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "farmaSUSDemoMedicamentosV1";
+  const { medicamentosVisiveis } = window.FarmaSUSDadosPaciente;
 
   const statusConfig = {
     pendente: { label: "Pendente", className: "pendente" },
@@ -28,7 +29,7 @@
   const list = document.getElementById("lista-medicamentos");
   const emptyState = document.getElementById("estado-vazio");
   const totalLabel = document.getElementById("total-medicamentos");
-  const medicamentos = loadMedicamentos();
+  const medicamentos = medicamentosVisiveis(loadMedicamentos());
 
   function loadMedicamentos() {
     try {
